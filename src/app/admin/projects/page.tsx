@@ -269,8 +269,12 @@ function MobileProjects() {
   const [form, setForm] = useState({ name: "", slug: "", community_id: "", summary: "" });
   const [newCommunity, setNewCommunity] = useState({ name: "", region_label: "" });
   const isAddingCommunity = form.community_id === "__new__";
+  function toSlug(v: string) {
+    return v.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "").slice(0, 120);
+  }
+  const slugValid = /^[a-z0-9-]{1,120}$/.test(form.slug);
   const canSubmit = Boolean(
-    form.name && form.slug && form.summary &&
+    form.name && form.slug && slugValid && form.summary &&
     (isAddingCommunity ? newCommunity.name && newCommunity.region_label : form.community_id)
   );
 
@@ -311,7 +315,7 @@ function MobileProjects() {
   }, [rows]);
 
   async function create() {
-    if (!canSubmit) return;
+    if (!canSubmit || submitting) return;
     setSubmitting(true);
     try {
       let community_id = form.community_id;
@@ -508,7 +512,11 @@ function MobileProjects() {
             <span>Name</span>
             <Input
               value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              onChange={(e) => {
+                const name = e.target.value;
+                const autoSlug = toSlug(form.name) === form.slug || !form.slug;
+                setForm({ ...form, name, ...(autoSlug ? { slug: toSlug(name) } : {}) });
+              }}
               placeholder="e.g. Clean Water Initiative"
               autoFocus
             />
@@ -517,7 +525,7 @@ function MobileProjects() {
             <span>Slug</span>
             <Input
               value={form.slug}
-              onChange={(e) => setForm({ ...form, slug: e.target.value })}
+              onChange={(e) => setForm({ ...form, slug: toSlug(e.target.value) })}
               placeholder="clean-water"
               autoCapitalize="none"
               spellCheck={false}
@@ -575,6 +583,10 @@ function MobileProjects() {
 }
 
 /* ---------------- Legacy (unchanged) ---------------- */
+
+function legacyToSlug(v: string) {
+  return v.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "").slice(0, 120);
+}
 
 function LegacyProjects() {
   const toast = useToast();
@@ -640,13 +652,17 @@ function LegacyProjects() {
           <input
             placeholder="Name"
             value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            onChange={(e) => {
+              const name = e.target.value;
+              const autoSlug = legacyToSlug(form.name) === form.slug || !form.slug;
+              setForm({ ...form, name, ...(autoSlug ? { slug: legacyToSlug(name) } : {}) });
+            }}
             style={legacyInput}
           />
           <input
             placeholder="slug"
             value={form.slug}
-            onChange={(e) => setForm({ ...form, slug: e.target.value })}
+            onChange={(e) => setForm({ ...form, slug: legacyToSlug(e.target.value) })}
             style={legacyInput}
           />
           <select
