@@ -60,16 +60,14 @@ export const NAV: NavLink[] = [
     icon: "wallet",
   },
 
+  // Operations
   {
     label: "Marketplace",
     href: "/admin/marketplace",
     roles: ["founder", "director", "project_manager", "finance_manager"],
-    group: "primary",
-    primaryOrder: 3,
+    group: "ops",
     icon: "shopping-bag",
   },
-
-  // Operations
   {
     label: "Review queue",
     href: "/admin/queue",
