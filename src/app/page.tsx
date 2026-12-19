@@ -18,6 +18,7 @@ import { Volunteer } from "@/components/sections/Volunteer";
 import { Transparency } from "@/components/sections/Transparency";
 import { Testimonials } from "@/components/sections/Testimonials";
 import { FinalCTA } from "@/components/sections/FinalCTA";
+import { MarketplacePreview } from "@/components/sections/MarketplacePreview";
 
 // =============================================================================
 // Landing page.
@@ -63,6 +64,7 @@ export default function Home() {
         <OrphanageHub />
         <SponsorChild />
         <Volunteer />
+        <MarketplacePreview />
         <Transparency />
         <Testimonials />
         <FinalCTA />

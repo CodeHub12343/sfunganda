@@ -8,6 +8,7 @@ import { Logo } from "@/components/ui/Logo";
 import { Button } from "@/components/ui/Button";
 import { nav, exploreMenu } from "@/data/content";
 import { media } from "@/styles/theme";
+import { CartIcon } from "@/components/marketplace/CartIcon";
 
 const Header = styled(motion.header)<{ $scrolled: boolean }>`
   position: fixed;
@@ -526,6 +527,7 @@ export function Navbar() {
           </NavLinks>
           <Right>
             <DesktopCta>
+              <CartIcon />
               <SignInLink href="/sign-in" aria-label="Sign in to admin or supporter dashboard">
                 Sign in
               </SignInLink>

@@ -43,6 +43,7 @@ export const nav = [
   { label: "Volunteer", href: "/#volunteer" },
   { label: "Transparency", href: "/#transparency" },
   { label: "Stories", href: "/#stories" },
+  { label: "Marketplace", href: "/marketplace" },
 ] as const;
 
 // Grouped public routes surfaced through the Navbar "Explore" mega-menu and
@@ -62,6 +63,15 @@ export const exploreMenu: ExploreGroup[] = [
       { label: "Accomplishments", href: "/accomplishments", blurb: "Milestones already delivered." },
       { label: "Businesses", href: "/businesses", blurb: "Partner enterprises funding the home." },
       { label: "Sustainability", href: "/sustainability", blurb: "Farming and self-sustaining care." },
+    ],
+  },
+  {
+    title: "Shop",
+    items: [
+      { label: "Marketplace", href: "/marketplace", blurb: "Shop products that support our mission." },
+      { label: "Agriculture", href: "/marketplace/category/agriculture", blurb: "Coffee, produce, and farm products." },
+      { label: "Handmade", href: "/marketplace/category/handmade", blurb: "Hand-crafted goods from Uganda." },
+      { label: "All Categories", href: "/marketplace/category/all", blurb: "Browse every category." },
     ],
   },
   {

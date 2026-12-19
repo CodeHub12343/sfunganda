@@ -31,6 +31,7 @@ export type NavIcon =
   | "shield"
   | "share"
   | "building"
+  | "shopping-bag"
   | "more";
 
 export const NAV: NavLink[] = [
@@ -57,6 +58,15 @@ export const NAV: NavLink[] = [
     group: "primary",
     primaryOrder: 2,
     icon: "wallet",
+  },
+
+  {
+    label: "Marketplace",
+    href: "/admin/marketplace",
+    roles: ["founder", "director", "project_manager", "finance_manager"],
+    group: "primary",
+    primaryOrder: 3,
+    icon: "shopping-bag",
   },
 
   // Operations

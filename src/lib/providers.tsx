@@ -4,6 +4,7 @@ import { ThemeProvider } from "styled-components";
 import StyledComponentsRegistry from "./registry";
 import { theme } from "@/styles/theme";
 import { GlobalStyles } from "@/styles/GlobalStyles";
+import { CartProvider } from "@/components/marketplace/CartContext";
 
 export function Providers({
   nonce,
@@ -16,7 +17,7 @@ export function Providers({
     <StyledComponentsRegistry nonce={nonce}>
       <ThemeProvider theme={theme}>
         <GlobalStyles />
-        {children}
+        <CartProvider>{children}</CartProvider>
       </ThemeProvider>
     </StyledComponentsRegistry>
   );
