@@ -119,6 +119,15 @@ export type Action =
   // require the finance separation of duties.
   | "organization.manage"
   | "organization.transfer_send"
+  // Self-sustainability programme. Reviewing an application and deciding on
+  // one are separate actions so a reviewer cannot approve their own review.
+  // `applications.publish` gates the public lineup, which is a disclosure
+  // decision rather than a review one.
+  | "applications.read"
+  | "applications.review"
+  | "applications.decide"
+  | "applications.publish"
+  | "verifications.read"
   // Self
   | "self.read"
   | "self.update";
@@ -218,6 +227,10 @@ export function can(actor: Actor, action: Action, resource: Resource = { kind: "
       "social.retry",
       "organization.manage",
       "organization.transfer_send",
+      "applications.review",
+      "applications.decide",
+      "applications.publish",
+      "verifications.read",
     ];
     if (mfaRequired.includes(action)) return false;
   }
@@ -336,6 +349,22 @@ export function can(actor: Actor, action: Action, resource: Resource = { kind: "
       // Approve = make public. Director/founder only — separation of duties.
       return hasRole(actor, "founder", "director");
     case "businesses.retire":
+      return hasRole(actor, "founder", "director");
+
+    // Programme applications. Project managers triage and review; only
+    // directors and founders decide, and the service additionally forbids the
+    // decider from being the reviewer who last moved it (separation of
+    // duties). Publishing to the public lineup is director/founder because it
+    // discloses a verified organisation's details.
+    case "applications.read":
+      return hasRole(actor, "founder", "director", "project_manager");
+    case "applications.review":
+      return hasRole(actor, "founder", "director", "project_manager");
+    case "applications.decide":
+      return hasRole(actor, "founder", "director");
+    case "applications.publish":
+      return hasRole(actor, "founder", "director");
+    case "verifications.read":
       return hasRole(actor, "founder", "director");
 
     // Production records — field members and project managers submit; a

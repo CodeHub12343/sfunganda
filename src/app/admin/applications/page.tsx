@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import styled from "styled-components";
 import NextLink from "next/link";
 import {
@@ -11,6 +11,7 @@ import {
   SearchField,
   amMedia,
 } from "@/components/admin-mobile";
+import { api } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
@@ -163,41 +164,87 @@ const STAGES = [
 ] as const;
 
 function stageTone(s: string): "warning" | "info" | "success" | "neutral" | "danger" {
-  if (s === "approved" || s === "funding allocated") return "success";
-  if (s === "rejected") return "danger";
-  if (s === "identity verified") return "info";
-  if (s === "all") return "neutral";
+  if (s === "approved" || s === "funding_allocated" || s === "development_active")
+    return "success";
+  if (s === "rejected" || s === "withdrawn") return "danger";
+  if (s === "identity_verified") return "info";
   return "warning";
 }
 
 type Application = {
-  ref: string;
-  org: string;
+  id: string;
+  reference: string;
+  status: string;
+  organisation_name: string;
   country: string;
-  submitted: string;
-  project: string;
-  requestedUsd: number;
-  stage: string;
+  project_title: string;
+  project_category: string;
+  requested_cents: number | null;
+  identity_verified: boolean;
+  org_verified: boolean;
+  submitted_at: string | null;
+  version: number;
 };
 
-// Applications are served from the programme records; the queue stays empty
-// until the first orphanage submits.
-const APPLICATIONS: Application[] = [];
+/** Maps a filter chip to the status the API understands. */
+const STAGE_PARAM: Record<string, string | undefined> = {
+  all: undefined,
+  submitted: "submitted",
+  "identity pending": "identity_verification_pending",
+  "org pending": "org_verification_pending",
+  "under review": "under_review",
+  "info required": "additional_info_required",
+  approved: "approved",
+  "awaiting funding": "awaiting_funding",
+  rejected: "rejected",
+};
 
 export default function AdminApplications() {
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState<string>("all");
+  const [items, setItems] = useState<Application[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const filtered = APPLICATIONS.filter((a) => {
-    if (stage !== "all" && a.stage !== stage) return false;
-    if (query) {
-      const q = query.toLowerCase();
-      return a.org.toLowerCase().includes(q) || a.ref.toLowerCase().includes(q);
-    }
-    return true;
-  });
+  // Searching and filtering run server-side so a reviewer's browser never
+  // holds applications outside the view they asked for.
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    const params = new URLSearchParams();
+    const status = STAGE_PARAM[stage];
+    if (status) params.set("status", status);
+    if (query.trim()) params.set("q", query.trim());
+    const qs = params.toString();
 
-  const count = (s: string) => APPLICATIONS.filter((a) => a.stage === s).length;
+    const t = setTimeout(() => {
+      api<{ items: Application[]; total: number }>(
+        `/admin/applications${qs ? `?${qs}` : ""}`
+      )
+        .then((res) => {
+          if (cancelled) return;
+          setItems(res.items);
+          setTotal(res.total);
+          setError(null);
+        })
+        .catch((e: unknown) => {
+          if (cancelled) return;
+          setItems([]);
+          setError(e instanceof Error ? e.message : "could not load applications");
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }, query ? 250 : 0);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [stage, query]);
+
+  const count = (s: string) => items.filter((a) => a.status === s).length;
 
   return (
     <Page>
@@ -210,11 +257,11 @@ export default function AdminApplications() {
 
       <Stats>
         <StatCard>
-          <StatValue>{APPLICATIONS.length}</StatValue>
-          <StatLabel>Total applications</StatLabel>
+          <StatValue>{total}</StatValue>
+          <StatLabel>Matching applications</StatLabel>
         </StatCard>
         <StatCard>
-          <StatValue>{count("under review")}</StatValue>
+          <StatValue>{count("under_review")}</StatValue>
           <StatLabel>Under review</StatLabel>
         </StatCard>
         <StatCard>
@@ -222,7 +269,7 @@ export default function AdminApplications() {
           <StatLabel>Approved</StatLabel>
         </StatCard>
         <StatCard>
-          <StatValue>{count("awaiting funding")}</StatValue>
+          <StatValue>{count("awaiting_funding")}</StatValue>
           <StatLabel>Awaiting funding</StatLabel>
         </StatCard>
       </Stats>
@@ -244,25 +291,36 @@ export default function AdminApplications() {
       </Toolbar>
 
       <Card padding="none">
-        {filtered.length === 0 ? (
+        {loading ? (
+          <EmptyState title="Loading applications…" description="" />
+        ) : error ? (
+          <EmptyState title="Could not load applications" description={error} />
+        ) : items.length === 0 ? (
           <EmptyState
             title="No applications yet"
             description="Applications submitted through the public portal will appear here for review."
           />
         ) : (
           <Table>
-            {filtered.map((a) => (
-              <Row key={a.ref} href={`/admin/applications/${a.ref}`}>
-                <Ref>{a.ref}</Ref>
+            {items.map((a) => (
+              <Row key={a.id} href={`/admin/applications/${a.id}`}>
+                <Ref>{a.reference}</Ref>
                 <Org>
-                  <OrgName>{a.org}</OrgName>
+                  <OrgName>{a.organisation_name}</OrgName>
                   <OrgMeta>
-                    {a.country} · submitted {a.submitted}
+                    {a.country}
+                    {a.submitted_at
+                      ? ` · submitted ${new Date(a.submitted_at).toLocaleDateString()}`
+                      : ""}
                   </OrgMeta>
                 </Org>
-                <Cell>{a.project}</Cell>
-                <Money>${a.requestedUsd.toLocaleString()}</Money>
-                <Badge tone={stageTone(a.stage)}>{a.stage}</Badge>
+                <Cell>{a.project_title}</Cell>
+                <Money>
+                  {a.requested_cents != null
+                    ? `$${(a.requested_cents / 100).toLocaleString()}`
+                    : "—"}
+                </Money>
+                <Badge tone={stageTone(a.status)}>{a.status.replace(/_/g, " ")}</Badge>
               </Row>
             ))}
           </Table>

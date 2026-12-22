@@ -112,3 +112,11 @@ export type {
 } from "./SocialConnection.js";
 export { SocialPost } from "./SocialPost.js";
 export type { SocialPostDoc, SocialPostState } from "./SocialPost.js";
+export { OrphanageApplication } from "./OrphanageApplication.js";
+export type {
+  OrphanageApplicationDoc,
+  ApplicationDocumentRef,
+  ApplicationEvent,
+} from "./OrphanageApplication.js";
+export { VerificationRecord } from "./VerificationRecord.js";
+export type { VerificationRecordDoc } from "./VerificationRecord.js";

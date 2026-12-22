@@ -44,14 +44,24 @@ const Bar = styled.div<{ $scrolled: boolean }>`
   }
 `;
 
+// The desktop link row and the burger swap here rather than at `lg`. Measured
+// at the real rendered widths, the bar needs ~1125px for the logo (241), the
+// link row (604) and the right-hand controls (254) plus its gaps; with the
+// page gutter either side that does not fit until about 1300px. Below this
+// the burger sheet carries the same links. Both rules use this one query so
+// the two affordances can never be shown — or hidden — together.
+const NAV_SWAP = "@media (min-width: 1300px)";
+
 const NavLinks = styled.nav`
   display: none;
   align-items: center;
-  gap: 1.15rem;
-  ${media.lg} {
+  gap: 0.9rem;
+  ${NAV_SWAP} {
     display: flex;
-    flex: 1 1 auto;
-    min-width: 0;
+    /* No \`min-width: 0\` here. The links are \`nowrap\`, so allowing this item
+       to shrink below its content lets the row spill out of its own box and
+       ride over the logo on one side and the cart on the other. */
+    flex: 0 1 auto;
     justify-content: center;
   }
   ${media.xl} {
@@ -308,7 +318,7 @@ const Burger = styled.button`
   background: ${({ theme }) => theme.colors.trustBlue};
   border: none;
   cursor: pointer;
-  ${media.lg} {
+  ${NAV_SWAP} {
     display: none;
   }
   &:focus-visible {

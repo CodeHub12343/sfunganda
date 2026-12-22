@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import styled from "styled-components";
 import { motion } from "framer-motion";
 import { Navbar } from "@/components/layout/Navbar";
@@ -9,7 +9,48 @@ import { Container } from "@/components/ui/Container";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
 import { ApplicantCard, type Applicant } from "@/components/program/ApplicantCard";
+import { api } from "@/lib/api";
+import type { AppStatus } from "@/components/program/StatusBadge";
 import { media } from "@/styles/theme";
+
+// What the public lineup endpoint returns. Deliberately narrow — the API's
+// projection is allow-listed, so anything absent here is absent by design.
+type LineupItem = {
+  slug: string;
+  name: string;
+  country: string;
+  region?: string;
+  background: string;
+  project_title: string;
+  project_category: string;
+  children_supported?: number;
+  funding_requested_cents?: number;
+  status: AppStatus;
+  identity_verified: boolean;
+  org_verified: boolean;
+  queue_position?: number;
+  applied_at?: string;
+};
+
+function toApplicant(i: LineupItem): Applicant {
+  return {
+    slug: i.slug,
+    name: i.name,
+    country: i.country,
+    region: i.region,
+    childrenSupported: i.children_supported,
+    background: i.background,
+    projectTitle: i.project_title,
+    projectCategory: i.project_category,
+    fundingRequestedUsd:
+      i.funding_requested_cents != null ? i.funding_requested_cents / 100 : undefined,
+    status: i.status,
+    identityVerified: i.identity_verified,
+    orgVerified: i.org_verified,
+    queuePosition: i.queue_position,
+    appliedAt: i.applied_at,
+  };
+}
 
 /* ───── Hero ───── */
 
@@ -298,7 +339,7 @@ const CtaActions = styled.div`
 
 /* ───── Filter options ───── */
 
-const COUNTRIES = ["All countries"] as const;
+const ALL_COUNTRIES = "All countries";
 const CATEGORIES = [
   "All projects",
   "Agriculture",
@@ -315,25 +356,54 @@ const FUNDING = ["All", "Awaiting funding", "Funding allocated", "Development ac
  * from approved records, so it stays empty until the foundation publishes its
  * first applicant.
  */
+const STATUS_PARAM: Record<string, string | undefined> = {
+  "Awaiting funding": "awaiting_funding",
+  "Funding allocated": "funding_allocated",
+  "Development active": "development_active",
+};
+
 export default function LineupPage() {
-  const [country, setCountry] = useState<string>(COUNTRIES[0]);
+  const [country, setCountry] = useState<string>(ALL_COUNTRIES);
   const [category, setCategory] = useState<string>(CATEGORIES[0]);
   const [funding, setFunding] = useState<string>(FUNDING[0]);
 
-  // Published applicants arrive from the programme records once the foundation
-  // approves them for public visibility.
-  const applicants: Applicant[] = useMemo(() => [], []);
+  const [countries, setCountries] = useState<string[]>([]);
+  const [filtered, setFiltered] = useState<Applicant[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = useMemo(() => {
-    return applicants.filter((a) => {
-      if (country !== COUNTRIES[0] && a.country !== country) return false;
-      if (category !== CATEGORIES[0] && a.projectCategory !== category) return false;
-      if (funding === "Awaiting funding" && a.status !== "awaiting_funding") return false;
-      if (funding === "Funding allocated" && a.status !== "funding_allocated") return false;
-      if (funding === "Development active" && a.status !== "development_active") return false;
-      return true;
-    });
-  }, [applicants, country, category, funding]);
+  // Filtering happens server-side so the browser never receives applicants it
+  // is not showing.
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    const params = new URLSearchParams();
+    if (country !== ALL_COUNTRIES) params.set("country", country);
+    if (category !== CATEGORIES[0]) params.set("category", category);
+    const status = STATUS_PARAM[funding];
+    if (status) params.set("status", status);
+    const qs = params.toString();
+
+    api<{ items: LineupItem[]; filters: { countries: string[] } }>(
+      `/applications/lineup${qs ? `?${qs}` : ""}`
+    )
+      .then((res) => {
+        if (cancelled) return;
+        setFiltered(res.items.map(toApplicant));
+        setCountries(res.filters.countries);
+      })
+      .catch(() => {
+        if (!cancelled) setFiltered([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [country, category, funding]);
+
+  const countryOptions = [ALL_COUNTRIES, ...countries];
 
   return (
     <>
@@ -415,9 +485,11 @@ export default function LineupPage() {
                 <SectionTitle>Verified applicants awaiting support</SectionTitle>
               </div>
               <Count>
-                {filtered.length === 0
-                  ? "No applicants published yet"
-                  : `${filtered.length} ${filtered.length === 1 ? "organisation" : "organisations"}`}
+                {loading
+                  ? "Loading…"
+                  : filtered.length === 0
+                    ? "No applicants published yet"
+                    : `${filtered.length} ${filtered.length === 1 ? "organisation" : "organisations"}`}
               </Count>
             </SectionHead>
 
@@ -439,7 +511,7 @@ export default function LineupPage() {
             <FilterBar>
               <FilterLabel>Country</FilterLabel>
               <FilterGroup>
-                {COUNTRIES.map((c) => (
+                {countryOptions.map((c) => (
                   <Chip key={c} $active={country === c} onClick={() => setCountry(c)}>
                     {c}
                   </Chip>

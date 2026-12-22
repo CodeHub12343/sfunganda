@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import styled from "styled-components";
 import {
   Badge,
@@ -10,6 +10,7 @@ import {
   SearchField,
   amMedia,
 } from "@/components/admin-mobile";
+import { api } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
@@ -181,42 +182,63 @@ function resultTone(s: string): "warning" | "info" | "success" | "neutral" | "da
   return "warning";
 }
 
-type Verification = {
-  inquiryId: string;
-  person: string;
-  org: string;
-  startedAt: string;
-  updatedAt: string;
-  result: string;
-};
-
 // Verification records mirror Persona inquiries one-for-one. Nothing is listed
 // here that Persona has not reported, and a record's result is only ever what
 // Persona returned.
-const VERIFICATIONS: Verification[] = [];
-
-// Whether a Persona template and API credentials are configured for this
-// environment. Until they are, no inquiry can be created.
-const PERSONA_CONFIGURED = false;
+type Verification = {
+  inquiry_id: string;
+  application_id: string;
+  person_name: string | null;
+  result: string;
+  provider_status: string | null;
+  provider_reason: string | null;
+  started_at: string;
+  updated_at: string;
+};
 
 export default function AdminVerifications() {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<string>("all");
+  const [items, setItems] = useState<Verification[]>([]);
+  const [personaConfigured, setPersonaConfigured] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const filtered = VERIFICATIONS.filter((v) => {
-    if (result !== "all" && v.result !== result) return false;
-    if (query) {
-      const q = query.toLowerCase();
-      return (
-        v.person.toLowerCase().includes(q) ||
-        v.org.toLowerCase().includes(q) ||
-        v.inquiryId.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    const params = new URLSearchParams();
+    if (result !== "all") params.set("status", result);
+    if (query.trim()) params.set("q", query.trim());
+    const qs = params.toString();
 
-  const count = (s: string) => VERIFICATIONS.filter((v) => v.result === s).length;
+    const t = setTimeout(() => {
+      api<{ persona_configured: boolean; items: Verification[] }>(
+        `/admin/applications/verifications${qs ? `?${qs}` : ""}`
+      )
+        .then((res) => {
+          if (cancelled) return;
+          setItems(res.items);
+          setPersonaConfigured(res.persona_configured);
+          setError(null);
+        })
+        .catch((e: unknown) => {
+          if (cancelled) return;
+          setItems([]);
+          setError(e instanceof Error ? e.message : "could not load verification records");
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }, query ? 250 : 0);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [result, query]);
+
+  const count = (s: string) => items.filter((v) => v.result === s).length;
 
   return (
     <Page>
@@ -227,7 +249,7 @@ export default function AdminVerifications() {
         screen cannot set that state.
       </Lede>
 
-      {PERSONA_CONFIGURED ? (
+      {personaConfigured ? (
         <Notice $tone="ok">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M20 6 9 17l-5-5" />
@@ -256,7 +278,7 @@ export default function AdminVerifications() {
 
       <Stats>
         <StatCard>
-          <StatValue>{VERIFICATIONS.length}</StatValue>
+          <StatValue>{items.length}</StatValue>
           <StatLabel>Total inquiries</StatLabel>
         </StatCard>
         <StatCard>
@@ -290,21 +312,25 @@ export default function AdminVerifications() {
       </Toolbar>
 
       <Card padding="none">
-        {filtered.length === 0 ? (
+        {loading ? (
+          <EmptyState title="Loading verification records…" description="" />
+        ) : error ? (
+          <EmptyState title="Could not load verification records" description={error} />
+        ) : items.length === 0 ? (
           <EmptyState
             title="No verification records"
             description="Persona inquiry records will appear here once representatives begin verification."
           />
         ) : (
           <Table>
-            {filtered.map((v) => (
-              <Row key={v.inquiryId}>
+            {items.map((v) => (
+              <Row key={v.inquiry_id}>
                 <Who>
-                  <WhoName>{v.person}</WhoName>
-                  <WhoMeta>{v.org}</WhoMeta>
+                  <WhoName>{v.person_name ?? "Unnamed representative"}</WhoName>
+                  <WhoMeta>{v.provider_reason ?? v.provider_status ?? ""}</WhoMeta>
                 </Who>
-                <Mono>{v.inquiryId}</Mono>
-                <Cell>{v.updatedAt}</Cell>
+                <Mono>{v.inquiry_id}</Mono>
+                <Cell>{new Date(v.updated_at).toLocaleString()}</Cell>
                 <Badge tone={resultTone(v.result)}>{v.result}</Badge>
               </Row>
             ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import styled from "styled-components";
 import { motion, AnimatePresence } from "framer-motion";
 import { Navbar } from "@/components/layout/Navbar";
@@ -10,6 +10,19 @@ import { SectionLabel } from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Textarea, Select, Checkbox } from "@/components/ui/Field";
 import { PersonaVerification } from "@/components/program/PersonaVerification";
+import {
+  clearCredentials,
+  getToken,
+  loadApplication,
+  loadVerification,
+  saveSections,
+  startApplication as startApplicationApi,
+  startVerification,
+  submitApplication,
+  type ApplicationSections,
+  type ApplicationView,
+  type VerificationView,
+} from "@/lib/application";
 import { media } from "@/styles/theme";
 
 /* ───── Layout ───── */
@@ -332,62 +345,492 @@ const NavRight = styled.div`
   margin-left: auto;
 `;
 
+/* ───── Start gate & status ───── */
+
+const Centered = styled.div`
+  max-width: 560px;
+  margin: 0 auto;
+`;
+
+const Notice = styled.div<{ $tone: "info" | "warn" | "ok" | "error" }>`
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+  padding: 1rem 1.15rem;
+  border-radius: ${({ theme }) => theme.radius.sm};
+  margin-bottom: 1.5rem;
+  background: ${({ $tone }) =>
+    $tone === "ok"
+      ? "#F0FDF4"
+      : $tone === "error"
+        ? "#FEF2F2"
+        : $tone === "warn"
+          ? "#FFFBEB"
+          : "#EFF6FF"};
+  border: 1px solid
+    ${({ $tone }) =>
+      $tone === "ok"
+        ? "#BBF7D0"
+        : $tone === "error"
+          ? "#FECACA"
+          : $tone === "warn"
+            ? "#FDE68A"
+            : "#BFDBFE"};
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: ${({ $tone }) =>
+      $tone === "ok"
+        ? "#15803D"
+        : $tone === "error"
+          ? "#B91C1C"
+          : $tone === "warn"
+            ? "#B45309"
+            : "#103D7A"};
+  }
+  p {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: ${({ theme }) => theme.colors.inkSoft};
+  }
+  strong {
+    color: ${({ theme }) => theme.colors.ink};
+  }
+`;
+
+const RefChip = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: #fff;
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.trustBlue};
+  margin-top: 1rem;
+
+  span {
+    font-weight: 400;
+    color: ${({ theme }) => theme.colors.inkMuted};
+  }
+`;
+
+const BlockerList = styled.ul`
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: ${({ theme }) => theme.colors.inkSoft};
+`;
+
+const InfoIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 16v-4M12 8h.01" />
+  </svg>
+);
+
 /* ───── Steps ───── */
 
 const STEPS = [
-  { key: "org", label: "Organisation" },
-  { key: "rep", label: "Representative" },
-  { key: "children", label: "Children & welfare" },
-  { key: "finance", label: "Finances" },
-  { key: "facilities", label: "Facilities" },
-  { key: "plan", label: "Development plan" },
-  { key: "agreement", label: "Agreement" },
-  { key: "docs", label: "Documents" },
-  { key: "review", label: "Review & submit" },
+  { key: "org", label: "Organisation", section: "organisation" },
+  { key: "rep", label: "Representative", section: "representative" },
+  { key: "children", label: "Children & welfare", section: "children" },
+  { key: "finance", label: "Finances", section: "finance" },
+  { key: "facilities", label: "Facilities", section: "facilities" },
+  { key: "plan", label: "Development plan", section: "plan" },
+  { key: "agreement", label: "Agreement", section: "agreement" },
+  { key: "docs", label: "Documents", section: null },
+  { key: "review", label: "Review & submit", section: null },
 ] as const;
 
 const DOCS = [
   { key: "registration", label: "Organisation registration", hint: "PDF or image, max 10 MB" },
-  { key: "repId", label: "Representative ID", hint: "Passport or national ID" },
+  { key: "representative_id", label: "Representative ID", hint: "Passport or national ID" },
   { key: "facilities", label: "Photographs of facilities", hint: "Up to 10 images" },
   { key: "operations", label: "Photographs of operations", hint: "Up to 10 images" },
   { key: "financials", label: "Financial records", hint: "Optional, if available" },
-  { key: "plan", label: "Business plan or proposal", hint: "Optional, if available" },
+  { key: "business_plan", label: "Business plan or proposal", hint: "Optional, if available" },
 ] as const;
 
-type Form = Record<string, string>;
+type SectionName = keyof ApplicationSections;
+
+/** Human labels for the blocker paths the API returns. */
+const FIELD_LABELS: Record<string, string> = {
+  organisation: "Organisation details",
+  representative: "Authorised representative",
+  children: "Children and welfare",
+  finance: "Current finances",
+  facilities: "Facilities and resources",
+  plan: "Development plan",
+  agreement: "Funding agreement",
+};
+
+function blockerSummary(fields: Record<string, string>): string[] {
+  const sections = new Set<string>();
+  for (const path of Object.keys(fields)) {
+    const head = path.split(".")[0] ?? "";
+    sections.add(FIELD_LABELS[head] ?? head);
+  }
+  return [...sections];
+}
 
 /**
  * Orphanage self-sustainability application portal.
  *
- * Identity verification is a hard gate: an application cannot be submitted for
- * review until Persona has returned a successful result, so the submit control
- * stays disabled while verification is outstanding.
+ * Drafts persist server-side against a bearer token issued when the
+ * application is started. Submission is gated on Persona identity
+ * verification, and that gate is enforced by the API — the disabled button
+ * here is a courtesy, not the control.
  */
 export default function ApplyPage() {
+  const [ready, setReady] = useState(false);
+  const [started, setStarted] = useState(false);
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState<Form>({});
-  const [agreements, setAgreements] = useState<Record<string, boolean>>({});
+  const [sections, setSections] = useState<ApplicationSections>({
+    organisation: {},
+    representative: {},
+    children: {},
+    finance: {},
+    facilities: {},
+    plan: {},
+    agreement: {},
+  });
+  const [reference, setReference] = useState<string | null>(null);
+  const [status, setStatus] = useState<string>("draft");
+  const [identityVerified, setIdentityVerified] = useState(false);
+  const [blockers, setBlockers] = useState<Record<string, string>>({});
+  const [verification, setVerification] = useState<VerificationView>({ state: "not_started" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const [files, setFiles] = useState<Record<string, string>>({});
 
-  // Persona is not configured in this environment yet; the gate reports that
-  // honestly rather than showing a verification flow that cannot run.
-  const personaState = "unconfigured" as const;
-  const identityVerified = false;
+  // Start-gate fields.
+  const [startForm, setStartForm] = useState({
+    organisation_name: "",
+    country: "",
+    representative_name: "",
+    representative_email: "",
+  });
 
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.value }));
+  const applyView = useCallback((v: ApplicationView) => {
+    setSections({
+      organisation: v.organisation,
+      representative: v.representative,
+      children: v.children,
+      finance: v.finance,
+      facilities: v.facilities,
+      plan: v.plan,
+      agreement: v.agreement,
+    });
+    setReference(v.reference);
+    setStatus(v.status);
+    setIdentityVerified(v.identity_verified);
+    setBlockers(v.blockers.fields);
+  }, []);
 
-  const agree = (k: string) => (v: boolean) => setAgreements((a) => ({ ...a, [k]: v }));
+  // Resume an application already in progress on this device.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!getToken()) {
+        setReady(true);
+        return;
+      }
+      try {
+        const [view, verif] = await Promise.all([loadApplication(), loadVerification()]);
+        if (cancelled) return;
+        applyView(view);
+        setVerification(verif);
+        setStarted(true);
+      } catch {
+        // A token that no longer resolves (reset environment, revoked record)
+        // should not trap the applicant on a broken screen.
+        clearCredentials();
+      } finally {
+        if (!cancelled) setReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [applyView]);
+
+  const current = STEPS[step];
+  const pct = Math.round(((step + 1) / STEPS.length) * 100);
+  const readOnly = status !== "draft" && status !== "additional_info_required";
+
+  /* ── field binding ── */
+
+  const setField = (section: SectionName, key: string, value: unknown) => {
+    setSections((s) => ({ ...s, [section]: { ...s[section], [key]: value } }));
+    setSaved(false);
+  };
+
+  const text = (section: SectionName, key: string) => ({
+    value: (sections[section][key] as string | undefined) ?? "",
+    onChange: (
+      e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+    ) => setField(section, key, e.target.value),
+    disabled: readOnly,
+  });
+
+  const count = (section: SectionName, key: string) => ({
+    value:
+      sections[section][key] === null || sections[section][key] === undefined
+        ? ""
+        : String(sections[section][key]),
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+      setField(section, key, e.target.value === "" ? null : Number(e.target.value)),
+    disabled: readOnly,
+  });
+
+  // Money is entered in whole dollars and stored in cents, so no float ever
+  // reaches the API.
+  const money = (section: SectionName, key: string) => ({
+    value:
+      typeof sections[section][key] === "number"
+        ? String((sections[section][key] as number) / 100)
+        : "",
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+      setField(
+        section,
+        key,
+        e.target.value === "" ? null : Math.round(Number(e.target.value) * 100)
+      ),
+    disabled: readOnly,
+  });
+
+  const check = (key: string) => ({
+    checked: sections.agreement[key] === true,
+    onChange: (v: boolean) => setField("agreement", key, v),
+  });
+
+  /* ── actions ── */
+
+  async function handleStart() {
+    setBusy(true);
+    setError(null);
+    try {
+      await startApplicationApi(startForm);
+      const [view, verif] = await Promise.all([loadApplication(), loadVerification()]);
+      applyView(view);
+      setVerification(verif);
+      setStarted(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "could not start the application");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSave() {
+    setBusy(true);
+    setError(null);
+    try {
+      const view = await saveSections(sections);
+      applyView(view);
+      setSaved(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "could not save your draft");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleContinue() {
+    // Each step saves on the way forward, so a closed tab never loses a section.
+    if (!readOnly) {
+      try {
+        const view = await saveSections(sections);
+        applyView(view);
+      } catch {
+        // Saving is best-effort here; the explicit Save draft button reports.
+      }
+    }
+    setStep((s) => Math.min(s + 1, STEPS.length - 1));
+  }
+
+  async function handleSubmit() {
+    setBusy(true);
+    setError(null);
+    try {
+      await saveSections(sections);
+      const view = await submitApplication();
+      applyView(view);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "could not submit your application");
+      try {
+        applyView(await loadApplication());
+      } catch {
+        /* keep the message already shown */
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleVerify() {
+    setBusy(true);
+    setError(null);
+    try {
+      const v = await startVerification();
+      setVerification(v);
+      if (v.session_url) window.location.href = v.session_url;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "could not start identity verification");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const pickFile = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const name = e.target.files?.[0]?.name;
     if (name) setFiles((f) => ({ ...f, [k]: name }));
   };
 
-  const current = STEPS[step];
-  const pct = Math.round(((step + 1) / STEPS.length) * 100);
-  const allAgreed = ["reports", "programme", "payItForward"].every((k) => agreements[k]);
+  /* ── render ── */
+
+  if (!ready) {
+    return (
+      <>
+        <Navbar />
+        <Hero>
+          <Container>
+            <SectionLabel>Self-sustainability programme</SectionLabel>
+            <HeroTitle>Apply for development support</HeroTitle>
+          </Container>
+        </Hero>
+        <Body>
+          <Container>
+            <Centered>
+              <Card>
+                <StepIntro>Loading your application…</StepIntro>
+              </Card>
+            </Centered>
+          </Container>
+        </Body>
+        <Footer />
+      </>
+    );
+  }
+
+  if (!started) {
+    return (
+      <>
+        <Navbar />
+        <main>
+          <Hero>
+            <Container>
+              <SectionLabel>Self-sustainability programme</SectionLabel>
+              <HeroTitle>Apply for development support</HeroTitle>
+              <HeroSub>
+                This application is for registered orphanages and children&rsquo;s homes
+                seeking funding to build a sustainable source of income. Start here, then
+                complete the sections in any order — your progress is saved as you go.
+              </HeroSub>
+            </Container>
+          </Hero>
+          <Body>
+            <Container>
+              <Centered>
+                <Card>
+                  <SectionLabel>Getting started</SectionLabel>
+                  <StepTitle>Tell us who is applying</StepTitle>
+                  <StepIntro>
+                    Four details to open your application. You will receive a reference
+                    number to track it.
+                  </StepIntro>
+
+                  {error && (
+                    <Notice $tone="error">
+                      <InfoIcon />
+                      <p>{error}</p>
+                    </Notice>
+                  )}
+
+                  <Grid $cols={1}>
+                    <Field label="Registered organisation name" required>
+                      {(p) => (
+                        <Input
+                          {...p}
+                          value={startForm.organisation_name}
+                          onChange={(e) =>
+                            setStartForm((f) => ({ ...f, organisation_name: e.target.value }))
+                          }
+                          placeholder="As shown on registration documents"
+                        />
+                      )}
+                    </Field>
+                    <Field label="Country" required>
+                      {(p) => (
+                        <Input
+                          {...p}
+                          value={startForm.country}
+                          onChange={(e) =>
+                            setStartForm((f) => ({ ...f, country: e.target.value }))
+                          }
+                          placeholder="e.g. Uganda"
+                        />
+                      )}
+                    </Field>
+                    <Field label="Your full name" required>
+                      {(p) => (
+                        <Input
+                          {...p}
+                          value={startForm.representative_name}
+                          onChange={(e) =>
+                            setStartForm((f) => ({ ...f, representative_name: e.target.value }))
+                          }
+                          placeholder="The authorised representative"
+                        />
+                      )}
+                    </Field>
+                    <Field label="Your email address" required>
+                      {(p) => (
+                        <Input
+                          {...p}
+                          type="email"
+                          value={startForm.representative_email}
+                          onChange={(e) =>
+                            setStartForm((f) => ({ ...f, representative_email: e.target.value }))
+                          }
+                        />
+                      )}
+                    </Field>
+                  </Grid>
+
+                  <Nav>
+                    <NavRight>
+                      <Button
+                        variant="primary"
+                        onClick={handleStart}
+                        loading={busy}
+                        disabled={
+                          !startForm.organisation_name ||
+                          !startForm.country ||
+                          !startForm.representative_name ||
+                          !startForm.representative_email
+                        }
+                      >
+                        Start application
+                      </Button>
+                    </NavRight>
+                  </Nav>
+                </Card>
+              </Centered>
+            </Container>
+          </Body>
+        </main>
+        <Footer />
+      </>
+    );
+  }
 
   return (
     <>
@@ -398,11 +841,14 @@ export default function ApplyPage() {
             <SectionLabel>Self-sustainability programme</SectionLabel>
             <HeroTitle>Apply for development support</HeroTitle>
             <HeroSub>
-              This application is for registered orphanages and children&rsquo;s homes
-              seeking funding to build a sustainable source of income. You can save your
-              progress at any point and come back to it. Nothing is reviewed until you
-              submit.
+              Complete the sections below. Your progress is saved to your application, so
+              you can close this page and come back to it.
             </HeroSub>
+            {reference && (
+              <RefChip>
+                {reference} <span>· keep this reference</span>
+              </RefChip>
+            )}
           </Container>
         </Hero>
 
@@ -446,6 +892,29 @@ export default function ApplyPage() {
                 </Progress>
 
                 <Card>
+                  {readOnly && (
+                    <Notice $tone="info">
+                      <InfoIcon />
+                      <p>
+                        This application has been submitted and is{" "}
+                        <strong>{status.replace(/_/g, " ")}</strong>. It can no longer be
+                        edited. We will email you if we need anything further.
+                      </p>
+                    </Notice>
+                  )}
+                  {error && (
+                    <Notice $tone="error">
+                      <InfoIcon />
+                      <p>{error}</p>
+                    </Notice>
+                  )}
+                  {saved && !error && (
+                    <Notice $tone="ok">
+                      <InfoIcon />
+                      <p>Draft saved.</p>
+                    </Notice>
+                  )}
+
                   <AnimatePresence mode="wait">
                     <motion.div
                       key={current.key}
@@ -466,37 +935,37 @@ export default function ApplyPage() {
                           <Grid>
                             <Full>
                               <Field label="Registered organisation name" required>
-                                {(p) => <Input {...p} value={form.orgName ?? ""} onChange={set("orgName")} placeholder="As shown on registration documents" />}
+                                {(p) => <Input {...p} {...text("organisation", "name")} placeholder="As shown on registration documents" />}
                               </Field>
                             </Full>
                             <Field label="Country" required>
-                              {(p) => <Input {...p} value={form.country ?? ""} onChange={set("country")} placeholder="e.g. Uganda" />}
+                              {(p) => <Input {...p} {...text("organisation", "country")} placeholder="e.g. Uganda" />}
                             </Field>
                             <Field label="Region or district" required>
-                              {(p) => <Input {...p} value={form.region ?? ""} onChange={set("region")} placeholder="e.g. Wakiso" />}
+                              {(p) => <Input {...p} {...text("organisation", "region")} placeholder="e.g. Wakiso" />}
                             </Field>
                             <Full>
                               <Field label="Full physical address" required>
-                                {(p) => <Textarea {...p} value={form.address ?? ""} onChange={set("address")} placeholder="Street, village, district, postal code" />}
+                                {(p) => <Textarea {...p} {...text("organisation", "address")} placeholder="Street, village, district, postal code" />}
                               </Field>
                             </Full>
                             <Field label="Registration number" required>
-                              {(p) => <Input {...p} value={form.regNumber ?? ""} onChange={set("regNumber")} placeholder="Government registration reference" />}
+                              {(p) => <Input {...p} {...text("organisation", "registration_number")} placeholder="Government registration reference" />}
                             </Field>
                             <Field label="Year established">
-                              {(p) => <Input {...p} type="number" value={form.established ?? ""} onChange={set("established")} placeholder="e.g. 2016" />}
+                              {(p) => <Input {...p} type="number" {...count("organisation", "established_year")} placeholder="e.g. 2016" />}
                             </Field>
                             <Field label="Official email" required>
-                              {(p) => <Input {...p} type="email" value={form.orgEmail ?? ""} onChange={set("orgEmail")} placeholder="contact@organisation.org" />}
+                              {(p) => <Input {...p} type="email" {...text("organisation", "email")} placeholder="contact@organisation.org" />}
                             </Field>
                             <Field label="Official telephone" required>
-                              {(p) => <Input {...p} type="tel" value={form.orgPhone ?? ""} onChange={set("orgPhone")} placeholder="+256 ..." />}
+                              {(p) => <Input {...p} type="tel" {...text("organisation", "phone")} placeholder="+256 ..." />}
                             </Field>
                             <Field label="Website">
-                              {(p) => <Input {...p} type="url" value={form.website ?? ""} onChange={set("website")} placeholder="https://" />}
+                              {(p) => <Input {...p} type="url" {...text("organisation", "website")} placeholder="https://" />}
                             </Field>
                             <Field label="Social media">
-                              {(p) => <Input {...p} value={form.social ?? ""} onChange={set("social")} placeholder="Facebook, Instagram or X handle" />}
+                              {(p) => <Input {...p} {...text("organisation", "social")} placeholder="Facebook, Instagram or X handle" />}
                             </Field>
                           </Grid>
                         </>
@@ -514,20 +983,20 @@ export default function ApplyPage() {
                           </StepIntro>
                           <Grid>
                             <Field label="Full legal name" required>
-                              {(p) => <Input {...p} value={form.repName ?? ""} onChange={set("repName")} placeholder="As shown on their ID" />}
+                              {(p) => <Input {...p} {...text("representative", "full_name")} placeholder="As shown on their ID" />}
                             </Field>
                             <Field label="Position or role" required>
-                              {(p) => <Input {...p} value={form.repRole ?? ""} onChange={set("repRole")} placeholder="e.g. Director" />}
+                              {(p) => <Input {...p} {...text("representative", "role")} placeholder="e.g. Director" />}
                             </Field>
                             <Field label="Email address" required>
-                              {(p) => <Input {...p} type="email" value={form.repEmail ?? ""} onChange={set("repEmail")} />}
+                              {(p) => <Input {...p} type="email" {...text("representative", "email")} />}
                             </Field>
                             <Field label="Telephone" required>
-                              {(p) => <Input {...p} type="tel" value={form.repPhone ?? ""} onChange={set("repPhone")} />}
+                              {(p) => <Input {...p} type="tel" {...text("representative", "phone")} />}
                             </Field>
                             <Field label="Identification type" required>
                               {(p) => (
-                                <Select {...p} value={form.repIdType ?? ""} onChange={set("repIdType")}>
+                                <Select {...p} {...text("representative", "id_document_type")}>
                                   <option value="">Select a document type</option>
                                   <option>Passport</option>
                                   <option>National ID</option>
@@ -536,13 +1005,23 @@ export default function ApplyPage() {
                               )}
                             </Field>
                             <Field label="Identification number" required>
-                              {(p) => <Input {...p} value={form.repIdNumber ?? ""} onChange={set("repIdNumber")} />}
+                              {(p) => <Input {...p} {...text("representative", "id_document_number")} placeholder="Only the last four digits are stored" />}
                             </Field>
                           </Grid>
 
                           <Divide />
                           <GroupLabel>Identity verification</GroupLabel>
-                          <PersonaVerification state={personaState} />
+                          <PersonaVerification
+                            state={identityVerified ? "verified" : verification.state}
+                            inquiryId={verification.inquiry_id}
+                            checkedAt={
+                              verification.checked_at
+                                ? new Date(verification.checked_at).toLocaleString()
+                                : undefined
+                            }
+                            onStart={handleVerify}
+                            busy={busy}
+                          />
                         </>
                       )}
 
@@ -558,34 +1037,34 @@ export default function ApplyPage() {
                           </StepIntro>
                           <Grid>
                             <Field label="Number of children currently supported" required>
-                              {(p) => <Input {...p} type="number" value={form.childCount ?? ""} onChange={set("childCount")} />}
+                              {(p) => <Input {...p} type="number" {...count("children", "children_supported")} />}
                             </Field>
                             <Field label="Age groups" required>
-                              {(p) => <Input {...p} value={form.ageGroups ?? ""} onChange={set("ageGroups")} placeholder="e.g. 3–17 years" />}
+                              {(p) => <Input {...p} {...text("children", "age_groups")} placeholder="e.g. 3–17 years" />}
                             </Field>
                             <Full>
                               <Field label="Current living arrangements" required>
-                                {(p) => <Textarea {...p} value={form.living ?? ""} onChange={set("living")} placeholder="Accommodation, sleeping arrangements, capacity" />}
+                                {(p) => <Textarea {...p} {...text("children", "living_arrangements")} placeholder="Accommodation, sleeping arrangements, capacity" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="Education arrangements" required>
-                                {(p) => <Textarea {...p} value={form.education ?? ""} onChange={set("education")} placeholder="Schools attended, fees, who covers them" />}
+                                {(p) => <Textarea {...p} {...text("children", "education")} placeholder="Schools attended, fees, who covers them" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="Healthcare arrangements" required>
-                                {(p) => <Textarea {...p} value={form.healthcare ?? ""} onChange={set("healthcare")} placeholder="Clinics used, routine care, insurance if any" />}
+                                {(p) => <Textarea {...p} {...text("children", "healthcare")} placeholder="Clinics used, routine care, insurance if any" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="Food and nutrition" required>
-                                {(p) => <Textarea {...p} value={form.food ?? ""} onChange={set("food")} placeholder="Meals per day, food sources, shortfalls" />}
+                                {(p) => <Textarea {...p} {...text("children", "food_and_nutrition")} placeholder="Meals per day, food sources, shortfalls" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="General welfare challenges" required>
-                                {(p) => <Textarea {...p} value={form.welfare ?? ""} onChange={set("welfare")} placeholder="The pressures affecting the children most right now" />}
+                                {(p) => <Textarea {...p} {...text("children", "welfare_challenges")} placeholder="The pressures affecting the children most right now" />}
                               </Field>
                             </Full>
                           </Grid>
@@ -604,28 +1083,28 @@ export default function ApplyPage() {
                           <Grid>
                             <Full>
                               <Field label="Existing funding sources" required>
-                                {(p) => <Textarea {...p} value={form.fundingSources ?? ""} onChange={set("fundingSources")} placeholder="Donors, churches, local support, grants" />}
+                                {(p) => <Textarea {...p} {...text("finance", "funding_sources")} placeholder="Donors, churches, local support, grants" />}
                               </Field>
                             </Full>
                             <Field label="Average monthly operating expenses (USD)" required>
-                              {(p) => <Input {...p} type="number" value={form.monthlyExpenses ?? ""} onChange={set("monthlyExpenses")} placeholder="e.g. 1800" />}
+                              {(p) => <Input {...p} type="number" {...money("finance", "monthly_expenses_cents")} placeholder="e.g. 1800" />}
                             </Field>
                             <Field label="Average monthly income (USD)" required>
-                              {(p) => <Input {...p} type="number" value={form.monthlyIncome ?? ""} onChange={set("monthlyIncome")} placeholder="e.g. 1200" />}
+                              {(p) => <Input {...p} type="number" {...money("finance", "monthly_income_cents")} placeholder="e.g. 1200" />}
                             </Field>
                             <Full>
                               <Field label="Current revenue-generating activities">
-                                {(p) => <Textarea {...p} value={form.revenueActivities ?? ""} onChange={set("revenueActivities")} placeholder="Any farming, trading or services you already run" />}
+                                {(p) => <Textarea {...p} {...text("finance", "revenue_activities")} placeholder="Any farming, trading or services you already run" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="Outstanding financial obligations">
-                                {(p) => <Textarea {...p} value={form.obligations ?? ""} onChange={set("obligations")} placeholder="Loans, arrears, unpaid fees — if any" />}
+                                {(p) => <Textarea {...p} {...text("finance", "obligations")} placeholder="Loans, arrears, unpaid fees — if any" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="Major operational challenges" required>
-                                {(p) => <Textarea {...p} value={form.challenges ?? ""} onChange={set("challenges")} />}
+                                {(p) => <Textarea {...p} {...text("finance", "challenges")} />}
                               </Field>
                             </Full>
                           </Grid>
@@ -644,27 +1123,27 @@ export default function ApplyPage() {
                           <Grid>
                             <Full>
                               <Field label="Land and property" required>
-                                {(p) => <Textarea {...p} value={form.land ?? ""} onChange={set("land")} placeholder="Size, ownership or lease status, current use" />}
+                                {(p) => <Textarea {...p} {...text("facilities", "land")} placeholder="Size, ownership or lease status, current use" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="Buildings and accommodation" required>
-                                {(p) => <Textarea {...p} value={form.buildings ?? ""} onChange={set("buildings")} placeholder="Dormitories, classrooms, kitchen, stores" />}
+                                {(p) => <Textarea {...p} {...text("facilities", "buildings")} placeholder="Dormitories, classrooms, kitchen, stores" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="Agricultural resources">
-                                {(p) => <Textarea {...p} value={form.agri ?? ""} onChange={set("agri")} placeholder="Arable land, water access, livestock, tools" />}
+                                {(p) => <Textarea {...p} {...text("facilities", "agricultural_resources")} placeholder="Arable land, water access, livestock, tools" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="Equipment and infrastructure">
-                                {(p) => <Textarea {...p} value={form.equipment ?? ""} onChange={set("equipment")} placeholder="Power, water, vehicles, machinery" />}
+                                {(p) => <Textarea {...p} {...text("facilities", "equipment")} placeholder="Power, water, vehicles, machinery" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="Existing business operations">
-                                {(p) => <Textarea {...p} value={form.existingBusiness ?? ""} onChange={set("existingBusiness")} />}
+                                {(p) => <Textarea {...p} {...text("facilities", "existing_business")} />}
                               </Field>
                             </Full>
                           </Grid>
@@ -684,12 +1163,12 @@ export default function ApplyPage() {
                           <Grid>
                             <Full>
                               <Field label="Project title" required>
-                                {(p) => <Input {...p} value={form.projectTitle ?? ""} onChange={set("projectTitle")} placeholder="e.g. Layer poultry unit for 500 birds" />}
+                                {(p) => <Input {...p} {...text("plan", "title")} placeholder="e.g. Layer poultry unit for 500 birds" />}
                               </Field>
                             </Full>
                             <Field label="Project category" required>
                               {(p) => (
-                                <Select {...p} value={form.projectCategory ?? ""} onChange={set("projectCategory")}>
+                                <Select {...p} {...text("plan", "category")}>
                                   <option value="">Select a category</option>
                                   <option>Agriculture</option>
                                   <option>Poultry &amp; livestock</option>
@@ -701,38 +1180,38 @@ export default function ApplyPage() {
                               )}
                             </Field>
                             <Field label="Implementation timeline" required>
-                              {(p) => <Input {...p} value={form.timeline ?? ""} onChange={set("timeline")} placeholder="e.g. 6 months to first income" />}
+                              {(p) => <Input {...p} {...text("plan", "timeline")} placeholder="e.g. 6 months to first income" />}
                             </Field>
                             <Full>
                               <Field label="Describe the opportunity" required>
-                                {(p) => <Textarea {...p} value={form.opportunity ?? ""} onChange={set("opportunity")} placeholder="Why this project, in this place, now. Who buys what you produce?" />}
+                                {(p) => <Textarea {...p} {...text("plan", "opportunity")} placeholder="Why this project, in this place, now. Who buys what you produce?" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="Required equipment and resources" required>
-                                {(p) => <Textarea {...p} value={form.required ?? ""} onChange={set("required")} />}
+                                {(p) => <Textarea {...p} {...text("plan", "required_resources")} />}
                               </Field>
                             </Full>
                             <Field label="Estimated startup funding (USD)" required>
-                              {(p) => <Input {...p} type="number" value={form.startup ?? ""} onChange={set("startup")} />}
+                              {(p) => <Input {...p} type="number" {...money("plan", "startup_cents")} />}
                             </Field>
                             <Field label="Monthly operating expenses (USD)" required>
-                              {(p) => <Input {...p} type="number" value={form.projectOpex ?? ""} onChange={set("projectOpex")} />}
+                              {(p) => <Input {...p} type="number" {...money("plan", "operating_cents")} />}
                             </Field>
                             <Field label="Projected monthly revenue (USD)" required>
-                              {(p) => <Input {...p} type="number" value={form.projectedRevenue ?? ""} onChange={set("projectedRevenue")} />}
+                              {(p) => <Input {...p} type="number" {...money("plan", "projected_revenue_cents")} />}
                             </Field>
                             <Field label="Expected jobs created">
-                              {(p) => <Input {...p} type="number" value={form.jobs ?? ""} onChange={set("jobs")} />}
+                              {(p) => <Input {...p} type="number" {...count("plan", "jobs_created")} />}
                             </Field>
                             <Full>
                               <Field label="Expected impact on the children's welfare" required>
-                                {(p) => <Textarea {...p} value={form.childImpact ?? ""} onChange={set("childImpact")} placeholder="What changes for them once this income exists?" />}
+                                {(p) => <Textarea {...p} {...text("plan", "child_impact")} placeholder="What changes for them once this income exists?" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="Long-term sustainability strategy" required>
-                                {(p) => <Textarea {...p} value={form.longTerm ?? ""} onChange={set("longTerm")} placeholder="How the project keeps running and growing after year one" />}
+                                {(p) => <Textarea {...p} {...text("plan", "long_term_strategy")} placeholder="How the project keeps running and growing after year one" />}
                               </Field>
                             </Full>
                           </Grid>
@@ -751,24 +1230,24 @@ export default function ApplyPage() {
                           </StepIntro>
                           <Grid>
                             <Field label="Requested funding amount (USD)" required>
-                              {(p) => <Input {...p} type="number" value={form.requested ?? ""} onChange={set("requested")} />}
+                              {(p) => <Input {...p} type="number" {...money("agreement", "requested_cents")} />}
                             </Field>
                             <Field label="Proposed repayment period">
-                              {(p) => <Input {...p} value={form.repaymentPeriod ?? ""} onChange={set("repaymentPeriod")} placeholder="e.g. 24 months from first income" />}
+                              {(p) => <Input {...p} {...text("agreement", "repayment_period")} placeholder="e.g. 24 months from first income" />}
                             </Field>
                             <Full>
                               <Field label="How the funding would be used" required>
-                                {(p) => <Textarea {...p} value={form.useOfFunds ?? ""} onChange={set("useOfFunds")} placeholder="Break the amount down by item where you can" />}
+                                {(p) => <Textarea {...p} {...text("agreement", "use_of_funds")} placeholder="Break the amount down by item where you can" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="Proposed development milestones" required>
-                                {(p) => <Textarea {...p} value={form.milestones ?? ""} onChange={set("milestones")} placeholder="What will be in place by when" />}
+                                {(p) => <Textarea {...p} {...text("agreement", "milestones")} placeholder="What will be in place by when" />}
                               </Field>
                             </Full>
                             <Full>
                               <Field label="Proposed repayment arrangement">
-                                {(p) => <Textarea {...p} value={form.repaymentPlan ?? ""} onChange={set("repaymentPlan")} placeholder="What you believe the project could repay, and from when" />}
+                                {(p) => <Textarea {...p} {...text("agreement", "repayment_plan")} placeholder="What you believe the project could repay, and from when" />}
                               </Field>
                             </Full>
                           </Grid>
@@ -776,20 +1255,20 @@ export default function ApplyPage() {
                           <Divide />
                           <GroupLabel>Commitments</GroupLabel>
                           <Checks>
-                            <Checkbox checked={!!agreements.reports} onChange={agree("reports")}>
+                            <Checkbox {...check("commits_to_reports")} disabled={readOnly}>
                               We commit to submitting regular financial and progress reports
                               for the funded project.
                             </Checkbox>
-                            <Checkbox checked={!!agreements.programme} onChange={agree("programme")}>
+                            <Checkbox {...check("commits_to_programme")} disabled={readOnly}>
                               We commit to participating in the self-sustainability
                               development programme and its review process.
                             </Checkbox>
-                            <Checkbox checked={!!agreements.payItForward} onChange={agree("payItForward")}>
+                            <Checkbox {...check("commits_to_pay_it_forward")} disabled={readOnly}>
                               We agree to contribute towards developing another orphanage
                               once our project is sustainable, we hold the agreed minimum
                               reserve, and the children&rsquo;s needs are fully met.
                             </Checkbox>
-                            <Checkbox checked={!!agreements.publicListing} onChange={agree("publicListing")}>
+                            <Checkbox {...check("consents_to_public_listing")} disabled={readOnly}>
                               <strong>Optional.</strong> We consent to appearing in the
                               public applicant lineup while we wait for funding. We
                               understand identity documents, financial records and
@@ -809,10 +1288,19 @@ export default function ApplyPage() {
                             your application, but registration and representative ID are
                             required for verification.
                           </StepIntro>
+                          <Notice $tone="warn">
+                            <InfoIcon />
+                            <p>
+                              Secure document upload is still being connected. Choosing a
+                              file here records which documents you have ready — we will
+                              email you a secure link to send them once your application is
+                              submitted.
+                            </p>
+                          </Notice>
                           <UploadGrid>
                             {DOCS.map((d) => (
                               <UploadSlot key={d.key}>
-                                <input type="file" onChange={pickFile(d.key)} />
+                                <input type="file" onChange={pickFile(d.key)} disabled={readOnly} />
                                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
                                 </svg>
@@ -833,37 +1321,53 @@ export default function ApplyPage() {
                           <StepTitle>Review and submit</StepTitle>
                           <StepIntro>
                             Check the summary below. Once submitted, your application enters
-                            the review queue and you will receive a reference number for
-                            tracking it.
+                            the review queue and you can track it with your reference
+                            number.
                           </StepIntro>
 
-                          {!identityVerified && (
-                            <Blocker>
-                              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <circle cx="12" cy="12" r="10" />
-                                <path d="M12 16v-4M12 8h.01" />
-                              </svg>
+                          {!readOnly && !identityVerified && (
+                            <Notice $tone="warn">
+                              <InfoIcon />
                               <p>
                                 Identity verification is still outstanding, so this
-                                application cannot be submitted for review yet. You can save
-                                it as a draft and submit once the representative has
-                                completed their Persona check.
+                                application cannot be submitted yet. Complete the Persona
+                                check in the Representative section.
                               </p>
-                            </Blocker>
+                            </Notice>
+                          )}
+
+                          {!readOnly && Object.keys(blockers).length > 0 && (
+                            <Notice $tone="warn">
+                              <InfoIcon />
+                              <div>
+                                <p>
+                                  <strong>Some required information is still missing.</strong>
+                                </p>
+                                <BlockerList>
+                                  {blockerSummary(blockers).map((s) => (
+                                    <li key={s}>{s}</li>
+                                  ))}
+                                </BlockerList>
+                              </div>
+                            </Notice>
                           )}
 
                           <ReviewList>
                             <div>
+                              <dt>Reference</dt>
+                              <dd>{reference ?? "—"}</dd>
+                            </div>
+                            <div>
                               <dt>Organisation</dt>
-                              <dd>{form.orgName || "Not provided"}</dd>
+                              <dd>{(sections.organisation.name as string) || "Not provided"}</dd>
                             </div>
                             <div>
                               <dt>Country</dt>
-                              <dd>{form.country || "Not provided"}</dd>
+                              <dd>{(sections.organisation.country as string) || "Not provided"}</dd>
                             </div>
                             <div>
                               <dt>Representative</dt>
-                              <dd>{form.repName || "Not provided"}</dd>
+                              <dd>{(sections.representative.full_name as string) || "Not provided"}</dd>
                             </div>
                             <div>
                               <dt>Identity verification</dt>
@@ -871,25 +1375,29 @@ export default function ApplyPage() {
                             </div>
                             <div>
                               <dt>Children supported</dt>
-                              <dd>{form.childCount || "Not provided"}</dd>
+                              <dd>
+                                {sections.children.children_supported != null
+                                  ? String(sections.children.children_supported)
+                                  : "Not provided"}
+                              </dd>
                             </div>
                             <div>
                               <dt>Proposed project</dt>
-                              <dd>{form.projectTitle || "Not provided"}</dd>
+                              <dd>{(sections.plan.title as string) || "Not provided"}</dd>
                             </div>
                             <div>
                               <dt>Funding requested</dt>
                               <dd>
-                                {form.requested ? `$${Number(form.requested).toLocaleString()}` : "Not provided"}
+                                {typeof sections.agreement.requested_cents === "number"
+                                  ? `$${((sections.agreement.requested_cents as number) / 100).toLocaleString()}`
+                                  : "Not provided"}
                               </dd>
                             </div>
                             <div>
-                              <dt>Documents attached</dt>
-                              <dd>{Object.keys(files).length} of {DOCS.length}</dd>
-                            </div>
-                            <div>
                               <dt>Public listing consent</dt>
-                              <dd>{agreements.publicListing ? "Given" : "Not given"}</dd>
+                              <dd>
+                                {sections.agreement.consents_to_public_listing ? "Given" : "Not given"}
+                              </dd>
                             </div>
                           </ReviewList>
                         </>
@@ -904,20 +1412,23 @@ export default function ApplyPage() {
                       </Button>
                     )}
                     <NavRight>
-                      <Button variant="ghost" onClick={() => undefined}>
-                        Save draft
-                      </Button>
+                      {!readOnly && (
+                        <Button variant="ghost" onClick={handleSave} loading={busy}>
+                          Save draft
+                        </Button>
+                      )}
                       {step < STEPS.length - 1 ? (
-                        <Button variant="primary" onClick={() => setStep((s) => s + 1)}>
+                        <Button variant="primary" onClick={handleContinue}>
                           Continue
                         </Button>
                       ) : (
                         <Button
                           variant="primary"
-                          disabled={!identityVerified || !allAgreed}
-                          onClick={() => undefined}
+                          onClick={handleSubmit}
+                          loading={busy}
+                          disabled={readOnly || !identityVerified}
                         >
-                          Submit application
+                          {readOnly ? "Submitted" : "Submit application"}
                         </Button>
                       )}
                     </NavRight>

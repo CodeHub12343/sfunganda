@@ -162,6 +162,16 @@ const EnvSchema = z.object({
   // Separate from the global worker MAX_ATTEMPTS so social can be more
   // conservative than, say, a cache-revalidate.
   SOCIAL_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(6),
+
+  // ---- Persona identity verification ---------------------------------------
+  // All four are required before verification can run. When any is missing the
+  // feature reports itself unconfigured rather than degrading to a stub — an
+  // applicant must never be marked verified without a real Persona result.
+  PERSONA_API_KEY: z.string().min(1).optional(),
+  PERSONA_TEMPLATE_ID: z.string().min(1).optional(),
+  PERSONA_WEBHOOK_SECRET: z.string().min(1).optional(),
+  PERSONA_API_BASE: z.string().url().default("https://api.withpersona.com/api/v1"),
+  PERSONA_ENVIRONMENT_ID: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
