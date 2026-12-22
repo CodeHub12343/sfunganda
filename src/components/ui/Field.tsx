@@ -46,6 +46,16 @@ export const Textarea = styled.textarea<{ $invalid?: boolean }>`
   resize: vertical;
 `;
 
+export const Select = styled.select<{ $invalid?: boolean }>`
+  ${controlBase}
+  appearance: none;
+  cursor: pointer;
+  padding-right: 2.6rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236B7A93' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+`;
+
 const FieldWrap = styled.div`
   display: flex;
   flex-direction: column;

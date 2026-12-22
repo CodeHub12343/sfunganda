@@ -37,14 +37,25 @@ const Bar = styled.div<{ $scrolled: boolean }>`
   border: 1px solid
     ${({ theme, $scrolled }) => ($scrolled ? theme.colors.border : "transparent")};
   box-shadow: ${({ theme, $scrolled }) => ($scrolled ? theme.shadow.soft : "none")};
+
+  /* The logo must never be squeezed into — or overlapped by — the link row. */
+  > *:first-child {
+    flex: 0 0 auto;
+  }
 `;
 
 const NavLinks = styled.nav`
   display: none;
   align-items: center;
-  gap: 2rem;
+  gap: 1.15rem;
   ${media.lg} {
     display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+  }
+  ${media.xl} {
+    gap: 1.9rem;
   }
 `;
 
@@ -52,6 +63,7 @@ const NavLink = styled(NextLink)`
   font-size: 0.95rem;
   font-weight: ${({ theme }) => theme.weight.medium};
   color: ${({ theme }) => theme.colors.inkSoft};
+  white-space: nowrap;
   position: relative;
   transition: color 0.2s;
   text-decoration: none;
@@ -101,6 +113,7 @@ const ExploreTrigger = styled.button<{ $open: boolean }>`
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
+  white-space: nowrap;
   position: relative;
   &::after {
     content: "";
@@ -227,6 +240,7 @@ const Right = styled.div`
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  flex: 0 0 auto;
 `;
 
 const DesktopCta = styled.div`
@@ -247,6 +261,7 @@ const SignInLink = styled(NextLink)`
   font-weight: ${({ theme }) => theme.weight.medium};
   color: ${({ theme }) => theme.colors.inkSoft};
   text-decoration: none;
+  white-space: nowrap;
   padding: 0.5rem 0.8rem;
   border-radius: ${({ theme }) => theme.radius.pill};
   border: 1px solid ${({ theme }) => theme.colors.border};

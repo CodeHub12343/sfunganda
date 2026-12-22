@@ -94,6 +94,19 @@ const paths: Record<NavIcon, React.ReactNode> = {
       <path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2" />
     </>
   ),
+  clipboard: (
+    <>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1H9z" />
+      <path d="m9 13 2 2 4-4" />
+    </>
+  ),
+  "badge-check": (
+    <>
+      <path d="m12 2 2.2 1.7 2.7-.3 1 2.6 2.4 1.3-.6 2.7.6 2.7-2.4 1.3-1 2.6-2.7-.3L12 20l-2.2-1.7-2.7.3-1-2.6-2.4-1.3.6-2.7-.6-2.7 2.4-1.3 1-2.6 2.7.3z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
   more: (
     <>
       <circle cx="6" cy="12" r="1.5" fill="currentColor" stroke="none" />

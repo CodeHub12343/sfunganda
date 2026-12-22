@@ -36,14 +36,15 @@ export const partners = {
 
 // Route-aware navigation. All targets are either in-page anchors on `/` or
 // real routes — never dead `#` links (T6).
+// Kept to five so the bar stays on one line beside the logo, Explore menu and
+// the Donate CTA. Everything trimmed from here is reachable through Explore
+// (and through the mobile sheet, which lists both).
 export const nav = [
   { label: "Our Story", href: "/#story" },
   { label: "What We Need", href: "/#impact" },
-  { label: "Donate", href: "/#sponsor" },
-  { label: "Volunteer", href: "/#volunteer" },
-  { label: "Transparency", href: "/#transparency" },
-  { label: "Stories", href: "/#stories" },
+  { label: "Programme", href: "/sustainability-program" },
   { label: "Marketplace", href: "/marketplace" },
+  { label: "Transparency", href: "/#transparency" },
 ] as const;
 
 // Grouped public routes surfaced through the Navbar "Explore" mega-menu and
@@ -53,6 +54,14 @@ export type ExploreItem = { label: string; href: string; blurb: string };
 export type ExploreGroup = { title: string; items: ExploreItem[] };
 
 export const exploreMenu: ExploreGroup[] = [
+  {
+    title: "Self-Sustainability",
+    items: [
+      { label: "The Programme", href: "/sustainability-program", blurb: "How communities reach independence." },
+      { label: "Funding Lineup", href: "/lineup", blurb: "Verified orphanages awaiting support." },
+      { label: "Apply", href: "/apply", blurb: "For orphanages seeking development funding." },
+    ],
+  },
   {
     title: "Our Work",
     items: [
@@ -77,8 +86,16 @@ export const exploreMenu: ExploreGroup[] = [
   {
     title: "Media",
     items: [
+      { label: "Stories", href: "/#stories", blurb: "Approved updates from the field." },
       { label: "Gallery", href: "/gallery", blurb: "Photos from the field." },
       { label: "Videos", href: "/videos", blurb: "Updates from Leon and the team." },
+    ],
+  },
+  {
+    title: "Support Us",
+    items: [
+      { label: "Donate", href: "/#sponsor", blurb: "Give once, or sponsor monthly." },
+      { label: "Volunteer", href: "/#volunteer", blurb: "Give time, skills, or a trip." },
     ],
   },
   {

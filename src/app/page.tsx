@@ -19,6 +19,7 @@ import { Transparency } from "@/components/sections/Transparency";
 import { Testimonials } from "@/components/sections/Testimonials";
 import { FinalCTA } from "@/components/sections/FinalCTA";
 import { MarketplacePreview } from "@/components/sections/MarketplacePreview";
+import { ProgrammePreview } from "@/components/sections/ProgrammePreview";
 
 // =============================================================================
 // Landing page.
@@ -62,6 +63,7 @@ export default function Home() {
           <LiveFeaturedStories />
         </Suspense>
         <OrphanageHub />
+        <ProgrammePreview />
         <SponsorChild />
         <Volunteer />
         <MarketplacePreview />

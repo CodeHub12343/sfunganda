@@ -52,7 +52,7 @@ const CategoryCard = styled(motion.a)`
     box-shadow 0.3s ${({ theme }) => theme.ease.out};
   &:hover {
     transform: translateY(-4px);
-    box-shadow: ${({ theme }) => theme.shadow.card};
+    box-shadow: ${({ theme }) => theme.shadow.lift};
   }
 `;
 
@@ -87,7 +87,7 @@ const CATEGORIES = [
 
 export function MarketplacePreview() {
   return (
-    <Section $tone="warm">
+    <Section $tone="premium">
       <Container>
         <Head>
           <SectionLabel>Shop with Purpose</SectionLabel>
