@@ -109,6 +109,16 @@ beforeEach(async () => {
 });
 
 describe("application review", () => {
+  it("lets staff list and open an application that is mostly empty", async () => {
+    const a = await startApplication({
+      organization_id: orgId, organisation_name: "Empty Home", country: "Uganda",
+      representative_email: "e@test.local", representative_name: "E",
+    });
+    await OrphanageApplication.updateOne({ reference: a.reference }, { $set: { status: "submitted", submitted_at: new Date() } });
+    await admin(director, "get", "").expect(200);
+    expect(await detail(a.application_id)).toMatchObject({ finance: {}, plan: {}, agreement: {} });
+  });
+
   it("goes from submission to the public lineup, leaking nothing private", async () => {
     const a = await published();
     const items = await lineup();

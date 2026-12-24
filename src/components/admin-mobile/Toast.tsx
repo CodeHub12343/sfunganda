@@ -134,6 +134,9 @@ const ActionBtn = styled.button<{ $tone: ToastTone }>`
 
 export function AdminToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  // Drawn after the first render, so the page matches what the server sent.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const dismiss = useCallback((id: string) => {
@@ -170,7 +173,7 @@ export function AdminToastProvider({ children }: { children: React.ReactNode }) 
   return (
     <ToastCtx.Provider value={value}>
       {children}
-      {typeof document !== "undefined" &&
+      {mounted &&
         createPortal(
           <Stack aria-live="polite" aria-atomic="false">
             {toasts.map((t) => {

@@ -129,6 +129,13 @@ export type Action =
   | "applications.publish"
   | "verifications.read"
   | "verifications.decide"
+  // Partner homes. `partner.open` is the home's own access; the others are
+  // staff. Reviewing a report and managing a home are separate, so a project
+  // manager can review without being able to hand out logins.
+  | "partner.open"
+  | "partners.read"
+  | "partners.review"
+  | "partners.manage"
   // Self
   | "self.read"
   | "self.update";
@@ -138,6 +145,7 @@ export type Resource =
   | { kind: "user"; id: string }
   | { kind: "community"; id: string }
   | { kind: "project"; id: string; community_id?: string | null }
+  | { kind: "partner"; id: string }
   | { kind: "audit"; organization_id: string }
   | { kind: "finance"; organization_id: string }
   | { kind: "self"; user_id: string };
@@ -183,6 +191,9 @@ export function can(actor: Actor, action: Action, resource: Resource = { kind: "
   if (requireMfaForStaff(actor)) {
     const mfaRequired: Action[] = [
       "admin.open",
+      "partners.read",
+      "partners.review",
+      "partners.manage",
       "users.read",
       "users.invite",
       "users.assign_role",
@@ -437,6 +448,20 @@ export function can(actor: Actor, action: Action, resource: Resource = { kind: "
     case "social.retry":
       return hasRole(actor, "founder", "director", "media_manager");
 
+    case "partner.open":
+      return (
+        resource.kind === "partner" &&
+        actor.assignments.some(
+          (a) => a.role === "partner_manager" && a.scope_type === "partner" && a.scope_id === resource.id
+        )
+      );
+    case "partners.read":
+      return hasRole(actor, "founder", "director", "project_manager", "finance_manager");
+    case "partners.review":
+      return hasRole(actor, "founder", "director", "project_manager");
+    case "partners.manage":
+      return hasRole(actor, "founder", "director");
+
     // Phase 13 — org settings and inter-org money moves. Only the
     // founder can manage branding/domains and originate transfers.
     // A finance manager cannot send another organisation money —
@@ -449,7 +474,7 @@ export function can(actor: Actor, action: Action, resource: Resource = { kind: "
 }
 
 // Roles a director is permitted to grant (founder may grant anything).
-export const DIRECTOR_GRANTABLE_ROLES: Role[] = ["field_member", "supporter"];
+export const DIRECTOR_GRANTABLE_ROLES: Role[] = ["field_member", "supporter", "partner_manager"];
 
 export function canGrantRole(actor: Actor, role: Role): boolean {
   if (hasRole(actor, "founder")) return true;

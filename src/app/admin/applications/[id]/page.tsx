@@ -23,6 +23,7 @@ import {
   SECTIONS,
   STATUS_LABEL,
 } from "../labels";
+import { PartnerSetup } from "./PartnerSetup";
 
 export const dynamic = "force-dynamic";
 
@@ -271,9 +272,13 @@ type Detail = Record<string, unknown> & {
     children_supported?: number;
     funding_requested_cents?: number;
   };
-  can: { review: boolean; decide: boolean; publish: boolean };
+  partner_id: string | null;
+  can: { review: boolean; decide: boolean; publish: boolean; set_up_partner: boolean };
   decisions: { decision: string; blocked: string | null }[];
 };
+
+/** Statuses in which a home can be given its dashboard. */
+const PARTNER_READY = ["approved", "awaiting_funding", "funding_allocated", "development_active", "completed"];
 
 const when = (d: string) =>
   new Date(d).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -505,6 +510,9 @@ export default function ReviewApplication({ params }: { params: Promise<{ id: st
             )}
           </Card>
 
+          {(data.partner_id || PARTNER_READY.includes(data.status)) && (
+            <PartnerSetup applicationId={data.id} partnerId={data.partner_id} allowed={data.can.set_up_partner} />
+          )}
           <Card padding="md">
             <H2>Public lineup</H2>
             <Stack>

@@ -4,11 +4,12 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import { Container, Section } from "@/components/ui/Container";
+import { ProgrammeImpact } from "@/components/program/ProgrammeImpact";
 
 export const metadata: Metadata = {
   title: "Impact — Sarah's Foundation",
   description:
-    "Totals and measured outcomes across every community and project we work with.",
+    "Homes, children and countries in the self-sustainability programme, on a world map, with every number counted from our records.",
 };
 
 export const dynamic = "force-dynamic";
@@ -19,17 +20,14 @@ type Impact = {
 };
 
 export default async function ImpactPage() {
-  let data: Impact = {
-    totals: { projects: 0, communities: 0, accomplishments: 0 },
-    metrics: [],
-  };
+  let data: Impact | null = null;
   try {
     data = await api<Impact>("/public/impact", {
       tags: ["public:impact", "public:home"],
       revalidate: 300,
     });
   } catch {
-    // leave zeros
+    // Left out below: a zero here would be a false figure.
   }
 
   return (
@@ -39,10 +37,15 @@ export default async function ImpactPage() {
         <PublicPageHero
           eyebrow="Our impact"
           title="What our work adds up to"
-          description="The numbers below are rolled up from the project pages and field reports — nothing on this page is pulled from a glossy brochure."
+          description="Every number here is counted from our records. None can be typed in by hand."
         />
+        <ProgrammeImpact />
+        {data && (
         <Section>
           <Container>
+            <h2 style={{ fontSize: "1.5rem", margin: "0 0 1rem", color: "#1e3a8a" }}>
+              Our own work in Uganda
+            </h2>
             <div
               style={{
                 display: "grid",
@@ -100,6 +103,7 @@ export default async function ImpactPage() {
             ) : null}
           </Container>
         </Section>
+        )}
       </main>
       <Footer />
     </>

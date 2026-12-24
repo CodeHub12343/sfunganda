@@ -88,6 +88,8 @@ Phase 2 can run at the same time as Phase 1. Phase 6 can start with non-money fi
 
 ### Phase 3: Orphanage dashboard
 
+**Built 24 December 2026.** Not live until Phase 0 is done.
+
 **Approach:** each approved orphanage becomes a *partner* inside the foundation's own account, not a separate website. This is quicker to build and lets the foundation oversee everyone in one place. A partner can be moved to its own site later, because the platform already supports several organisations.
 
 **Backend**
@@ -97,8 +99,16 @@ Phase 2 can run at the same time as Phase 1. Phase 6 can start with non-money fi
 
 **Screens (`/partner`)**
 - Overview, profile, milestones, monthly report (income, costs, children supported, photos), requests for help, achievements and messages.
-- Achievements use the existing director approval before anything is public.
-- Staff side: partner list, overdue reports, report review.
+- Achievements are text only. A founder or director approves each one before it is public.
+- Messages and requests for help are one feature: a request is a conversation.
+- Staff side (`/admin/partners`): partner list, overdue reports, report review, milestones, replies and logins.
+
+**How it works**
+- A founder or director sets up the dashboard from an approved application, then creates a sign-up link and sends it to the home privately. The link works once, for 7 days.
+- Each home reports in its own currency. Amounts are never converted.
+- Reports are due on the 10th of the next month (`REPORT_DUE_DAY` in `shared/schemas/partners.ts`).
+- Nothing about funding or repayments is shown. That is Phase 4.
+- Still open: password reset for homes, and reminder emails for late reports.
 
 **Done when:** automated tests prove partner A cannot read or change anything belonging to partner B. A monthly report can be submitted from a phone on a slow connection.
 
@@ -129,6 +139,16 @@ The reserve size, contribution share and definition of surplus are settings with
 **Done when:** tests cover a partner just above, at and below the reserve. Every contribution can be traced from giver to receiver.
 
 ### Phase 6: Global impact dashboard and map
+
+**Part 1 built 24 December 2026** (`/impact`): homes in the programme, children, countries, homes waiting for funding, the world map and success stories. Not live until Phase 0 is done.
+
+**Part 2 waits for Phases 4 and 5:** every money figure, orphanages supported, businesses established, self-sustaining communities, and the lines showing who helped whom.
+
+**How part 1 works**
+- The map has one pin per country, placed in the middle of the country. No home's location is ever sent to the browser.
+- Only homes that meet the public lineup rules are named. Totals count every active partner home, including those that chose not to be named.
+- Children come from the newest approved report of each active home.
+- Country names are typed by applicants, so `server/src/util/countries.ts` matches spellings. A name it does not know is listed without a pin.
 
 Every figure is calculated from records. None can be typed in by hand.
 

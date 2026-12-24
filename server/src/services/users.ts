@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import mongoose from "mongoose";
 import { env } from "@/config/env.js";
 import { AppError } from "@/util/errors.js";
-import { User, RoleAssignment, Organization, type Role } from "@/models/index.js";
+import { User, RoleAssignment, Organization, type Role, type ScopeType } from "@/models/index.js";
 import { ROLES } from "@/models/RoleAssignment.js";
 import { canGrantRole } from "@/policy/index.js";
 import type { Actor } from "@/policy/index.js";
@@ -32,7 +32,7 @@ function toObjectId(id: string, field: string): mongoose.Types.ObjectId {
 
 export async function inviteUser(
   actor: Actor,
-  input: { email: string; display_name: string; role: Role; scope_type: "organization" | "community" | "project"; scope_id: string | null },
+  input: { email: string; display_name: string; role: Role; scope_type: ScopeType; scope_id: string | null },
   ctx: RequestCtx
 ): Promise<{ user_id: string; token: string }> {
   if (!canGrantRole(actor, input.role)) {
@@ -66,7 +66,22 @@ export async function inviteUser(
         throw new AppError("conflict", "a user with that email already exists");
       }
 
+      const wanted = { role: input.role, scope_type: input.scope_type, scope_id };
+      let assigned = false;
       if (existing) {
+        const live = await RoleAssignment.find({ user_id: existing._id, revoked_at: null }).session(session);
+        assigned = live.some(
+          (a) =>
+            a.role === wanted.role &&
+            a.scope_type === wanted.scope_type &&
+            String(a.scope_id) === String(scope_id)
+        );
+        // Whoever invites a partner is shown the link, so it must never open an
+        // account that was invited for anything else.
+        const partner = input.role === "partner_manager" || live.some((a) => a.role === "partner_manager");
+        if (partner && live.some((a) => a.role !== wanted.role || String(a.scope_id) !== String(scope_id))) {
+          throw new AppError("conflict", "that email is already invited for something else, use another one");
+        }
         existing.display_name = input.display_name.trim().slice(0, 120);
         existing.invite_token_hash = token_hash;
         existing.invite_expires_at = expires_at;
@@ -95,20 +110,12 @@ export async function inviteUser(
 
       // Assign the role in the same transaction. Services never trust the
       // role field from the request body (policy already decided this).
-      await RoleAssignment.create(
-        [
-          {
-            organization_id: org_id,
-            user_id,
-            role: input.role,
-            scope_type: input.scope_type,
-            scope_id,
-            granted_by: actor_id,
-            granted_at: new Date(),
-          },
-        ],
-        { session }
-      );
+      if (!assigned) {
+        await RoleAssignment.create(
+          [{ organization_id: org_id, user_id, ...wanted, granted_by: actor_id, granted_at: new Date() }],
+          { session }
+        );
+      }
 
       await writeAudit(
         {
@@ -150,7 +157,7 @@ export async function inviteUser(
 
 export async function assignRole(
   actor: Actor,
-  input: { user_id: string; role: Role; scope_type: "organization" | "community" | "project"; scope_id: string | null },
+  input: { user_id: string; role: Role; scope_type: ScopeType; scope_id: string | null },
   ctx: RequestCtx
 ): Promise<void> {
   if (!canGrantRole(actor, input.role)) {

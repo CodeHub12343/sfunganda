@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import mongoose from "mongoose";
-import { IdSequence, OrphanageApplication } from "@/models/index.js";
+import { IdSequence, OrphanageApplication, Partner, PartnerAchievement } from "@/models/index.js";
 import type {
   OrphanageApplicationDoc,
   ApplicationEvent,
@@ -314,11 +314,10 @@ export async function submitApplication(
 
 /** The applicant can give or withdraw permission to be listed at any time. */
 export async function setPublicConsent(
-  organization_id: mongoose.Types.ObjectId,
-  token: string,
+  existing: OrphanageApplicationDoc,
   consent: boolean
 ): Promise<OrphanageApplicationDoc> {
-  const existing = await findByAccessToken(organization_id, token);
+  const { organization_id } = existing;
   const listed = existing.public_listing;
   const session = await mongoose.startSession();
   try {
@@ -406,7 +405,7 @@ export const LINEUP_STATUSES: ApplicationStatus[] = [
 ];
 
 /** Every condition is required, so losing any one of them hides the home. */
-const publicFilter = (
+export const publicFilter = (
   organization_id: mongoose.Types.ObjectId
 ): mongoose.FilterQuery<OrphanageApplicationDoc> => ({
   organization_id,
@@ -477,7 +476,17 @@ export async function getPublicApplicant(
     public_slug: slug,
   }).lean();
   if (!doc) throw new AppError("not_found", "this profile is not published");
-  return toPublicApplicant(doc as OrphanageApplicationDoc);
+  const partner = await Partner.findOne({ application_id: doc._id, organization_id }).select("_id").lean();
+  const achievements = partner
+    ? await PartnerAchievement.find({ partner_id: partner._id, status: "published" })
+        .sort({ happened_on: -1 })
+        .limit(20)
+        .lean()
+    : [];
+  return {
+    ...toPublicApplicant(doc as OrphanageApplicationDoc),
+    achievements: achievements.map(({ title, story, happened_on }) => ({ title, story, happened_on })),
+  };
 }
 
 /** Countries that currently have a published applicant, for the lineup filter. */

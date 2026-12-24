@@ -13,10 +13,13 @@ export const ROLES = [
   // children's future fund alongside the founder; approval of
   // distributions still requires the founder.
   "safeguarding_lead",
+  // An approved orphanage's own login. Not staff: always scoped to one
+  // partner, and granted only by inviting someone to that home.
+  "partner_manager",
 ] as const;
 export type Role = (typeof ROLES)[number];
 
-export const SCOPE_TYPES = ["organization", "community", "project"] as const;
+export const SCOPE_TYPES = ["organization", "community", "project", "partner"] as const;
 export type ScopeType = (typeof SCOPE_TYPES)[number];
 
 export type RoleAssignmentDoc = {

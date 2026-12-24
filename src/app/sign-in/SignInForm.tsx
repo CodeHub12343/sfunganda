@@ -23,6 +23,7 @@ function homeFor(me: Me): string {
   );
   if (staff && !me.session.mfa_verified) return "/mfa";
   if (staff) return "/admin";
+  if (roles.includes("partner_manager")) return "/partner";
   return "/dashboard";
 }
 

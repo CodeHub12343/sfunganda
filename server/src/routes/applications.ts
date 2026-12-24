@@ -32,6 +32,7 @@ import {
   startVerification,
   submitVerification,
 } from "@/services/verifications.js";
+import { programmeImpact } from "@/services/programmeImpact.js";
 import { addDocument, removeDocument } from "@/services/applicationDocuments.js";
 import { AppError } from "@/util/errors.js";
 
@@ -49,6 +50,13 @@ const startLimiter = rateLimit({
 const writeLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const impactLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -163,6 +171,15 @@ router.get(
   })
 );
 
+// Not cached, for the same reason as the lineup: consent can be withdrawn.
+router.get(
+  "/impact",
+  impactLimiter,
+  asyncHandler(async (req, res) => {
+    res.json({ data: await programmeImpact(tenantOrgId(req)) });
+  })
+);
+
 /* ───── Applicant portal ───── */
 
 router.post(
@@ -223,7 +240,7 @@ router.put(
   writeLimiter,
   asyncHandler(async (req, res) => {
     const { consent } = parseBody(publicListingBody, req.body);
-    const doc = await setPublicConsent(tenantOrgId(req), accessToken(req), consent);
+    const doc = await setPublicConsent(await findByAccessToken(tenantOrgId(req), accessToken(req)), consent);
     res.json({ data: applicantView(doc) });
   })
 );

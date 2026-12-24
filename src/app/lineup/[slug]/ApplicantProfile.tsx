@@ -23,6 +23,7 @@ export type PublicApplicant = {
   org_verified: boolean;
   queue_position?: number;
   applied_at?: string;
+  achievements?: { title: string; story: string; happened_on: string }[];
 };
 
 /* ───── Not published ───── */
@@ -133,6 +134,19 @@ const Prose = styled.div`
     line-height: 1.7;
     color: ${({ theme }) => theme.colors.inkSoft};
     margin: 0 0 1.5rem;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  h3 {
+    margin: 0 0 0.15rem;
+    font-size: 1.1rem;
+    color: ${({ theme }) => theme.colors.ink};
+  }
+  time {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-size: 0.85rem;
+    color: ${({ theme }) => theme.colors.inkMuted};
   }
 `;
 
@@ -253,6 +267,24 @@ export function ApplicantProfile({ applicant }: { applicant: PublicApplicant | n
                 of its own costs — and in time contributes toward the next orphanage in the
                 queue.
               </p>
+
+              {a.achievements && a.achievements.length > 0 && (
+                <>
+                  <h2>Achievements</h2>
+                  {a.achievements.map((x) => (
+                    <div key={`${x.happened_on}${x.title}`}>
+                      <h3>{x.title}</h3>
+                      <time dateTime={x.happened_on}>
+                        {new Date(`${x.happened_on}T00:00:00Z`).toLocaleDateString("en", {
+                          dateStyle: "long",
+                          timeZone: "UTC",
+                        })}
+                      </time>
+                      <p>{x.story}</p>
+                    </div>
+                  ))}
+                </>
+              )}
             </Prose>
 
             <Aside>

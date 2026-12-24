@@ -22,6 +22,14 @@ export type HandlerCtx = {
 
 export type HandlerFn = (payload: Record<string, unknown>, ctx: HandlerCtx) => Promise<void>;
 
+/** Staff who follow applications and partner homes. */
+function programmeStaff(): string[] {
+  return (process.env.APPLICATION_NOTIFY_TO ?? process.env.REVIEW_NOTIFY_TO ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 const handlers: Record<string, HandlerFn> = {
   async "mail.invite"(payload) {
     const to = String(payload.to);
@@ -215,10 +223,7 @@ const handlers: Record<string, HandlerFn> = {
   },
 
   async "notify.application_submitted"(payload) {
-    const to = (process.env.APPLICATION_NOTIFY_TO ?? process.env.REVIEW_NOTIFY_TO ?? "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const to = programmeStaff();
     const link = `${env.PUBLIC_SITE_URL.replace(/\/$/, "")}/admin/applications/${payload.application_id}`;
     for (const rcpt of to) {
       await sendMail({
@@ -257,6 +262,37 @@ const handlers: Record<string, HandlerFn> = {
         "Sarah's Foundation",
       ].join("\n"),
     });
+  },
+
+  async "mail.partner_update"(payload) {
+    const site = env.PUBLIC_SITE_URL.replace(/\/$/, "");
+    const message = String(payload.message ?? "").trim();
+    await sendMail({
+      to: String(payload.to),
+      subject: String(payload.subject),
+      text: [
+        "Hello,",
+        "",
+        `${payload.subject}.`,
+        ...(message ? ["", "Message from our team:", message] : []),
+        "",
+        "Open your dashboard:",
+        `${site}${payload.path}`,
+        "",
+        "Sarah's Foundation",
+      ].join("\n"),
+    });
+  },
+
+  async "notify.partner_activity"(payload) {
+    const link = `${env.PUBLIC_SITE_URL.replace(/\/$/, "")}/admin/partners/${payload.partner_id}`;
+    for (const to of programmeStaff()) {
+      await sendMail({
+        to,
+        subject: `${payload.home}: ${payload.subject}`,
+        text: `${payload.home}\n${payload.subject}\n\n${link}`,
+      });
+    }
   },
 
   async "notify.author_revision"(payload) {

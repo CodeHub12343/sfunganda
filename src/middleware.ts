@@ -16,7 +16,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const SESSION_COOKIE_NAME = process.env.NEXT_PUBLIC_SESSION_COOKIE_NAME ?? "sfu_session";
 const INTERNAL_PROXY_SECRET = process.env.INTERNAL_PROXY_SECRET ?? "";
 
-const PROTECTED = [/^\/admin(\/|$)/, /^\/field(\/|$)/, /^\/mfa$/];
+const PROTECTED = [/^\/admin(\/|$)/, /^\/field(\/|$)/, /^\/partner(\/|$)/, /^\/mfa$/];
 
 function cryptoRandom(bytes: number): string {
   const arr = new Uint8Array(bytes);

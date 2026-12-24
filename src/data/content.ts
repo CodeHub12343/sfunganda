@@ -68,7 +68,7 @@ export const exploreMenu: ExploreGroup[] = [
       { label: "Projects", href: "/projects", blurb: "Active builds and funding goals." },
       { label: "Communities", href: "/communities", blurb: "Where the children live and grow." },
       { label: "Activities", href: "/activities", blurb: "The weekly rhythms that make a home." },
-      { label: "Impact", href: "/impact", blurb: "Outcomes measured against our plan." },
+      { label: "Impact", href: "/impact", blurb: "Our homes on a world map, in real numbers." },
       { label: "Accomplishments", href: "/accomplishments", blurb: "Milestones already delivered." },
       { label: "Businesses", href: "/businesses", blurb: "Partner enterprises funding the home." },
       { label: "Sustainability", href: "/sustainability", blurb: "Farming and self-sustaining care." },

@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { OrphanageApplication, User, VerificationRecord } from "@/models/index.js";
+import { OrphanageApplication, Partner, User, VerificationRecord } from "@/models/index.js";
 import type { OrphanageApplicationDoc } from "@/models/OrphanageApplication.js";
 import {
   ORG_CHECKS,
@@ -385,7 +385,7 @@ export async function applicationDetail(actor: Actor, id: string) {
   if (!mongoose.isValidObjectId(id)) throw new AppError("not_found", "application not found");
   const doc = await getApplicationForStaff(actor, id);
   const checks = Object.entries(doc.org_checks ?? {});
-  const [people, identity] = await Promise.all([
+  const [people, identity, partner] = await Promise.all([
     User.find({
       _id: {
         $in: [
@@ -400,6 +400,7 @@ export async function applicationDetail(actor: Actor, id: string) {
       .sort({ attempt: -1 })
       .select("result")
       .lean(),
+    Partner.findOne({ application_id: doc._id }).select("_id").lean(),
   ]);
   const nameOf = (uid: mongoose.Types.ObjectId | null) =>
     people.find((p) => p._id.toString() === uid?.toString())?.display_name ?? null;
@@ -411,13 +412,13 @@ export async function applicationDetail(actor: Actor, id: string) {
     version: doc.version,
     submitted_at: doc.submitted_at,
     contact_email: doc.contact_email,
-    organisation: doc.organisation,
-    representative: doc.representative,
-    children: doc.children,
-    finance: doc.finance,
-    facilities: doc.facilities,
-    plan: doc.plan,
-    agreement: doc.agreement,
+    organisation: doc.organisation ?? {},
+    representative: doc.representative ?? {},
+    children: doc.children ?? {},
+    finance: doc.finance ?? {},
+    facilities: doc.facilities ?? {},
+    plan: doc.plan ?? {},
+    agreement: doc.agreement ?? {},
     // Storage locations and encryption details stay on the server.
     documents: doc.documents.map((d) => ({
       id: d.id,
@@ -452,10 +453,12 @@ export async function applicationDetail(actor: Actor, id: string) {
     queue_position: doc.queue_position,
     publish_blockers: publishBlockers(doc),
     public_preview: toPublicApplicant(doc),
+    partner_id: partner?._id.toString() ?? null,
     can: {
       review: can(actor, "applications.review"),
       decide: can(actor, "applications.decide"),
       publish: can(actor, "applications.publish"),
+      set_up_partner: can(actor, "partners.manage"),
     },
     decisions: Object.entries(DECISION_RULES)
       .filter(([, r]) => r.from.includes(doc.status))

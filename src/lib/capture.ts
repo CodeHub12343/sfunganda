@@ -3,7 +3,9 @@
 // Turns a camera frame or a chosen file into an upright JPEG that is ready to
 // send. Redrawing on a canvas also drops location and other photo metadata.
 
-const MAX_EDGE = 2000;
+const FULL = { maxEdge: 2000, quality: 0.88 };
+/** Small enough to send over a weak mobile connection. */
+export const LIGHT = { maxEdge: 1280, quality: 0.72 };
 export const MIN_EDGE = 360;
 
 export type Photo = { blob: Blob; url: string; warning: string | null };
@@ -11,7 +13,8 @@ export type Photo = { blob: Blob; url: string; warning: string | null };
 /** `aspect` crops to the middle, matching what the viewfinder showed. */
 export async function toPhoto(
   source: HTMLVideoElement | ImageBitmap,
-  aspect?: number
+  aspect?: number,
+  size = FULL
 ): Promise<Photo> {
   const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
   const sh = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
@@ -25,7 +28,7 @@ export async function toPhoto(
   if (Math.min(w, h) < MIN_EDGE) {
     throw new Error("This photo is too small to read. Please use a larger one.");
   }
-  const scale = Math.min(1, MAX_EDGE / Math.max(w, h));
+  const scale = Math.min(1, size.maxEdge / Math.max(w, h));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(w * scale);
   canvas.height = Math.round(h * scale);
@@ -33,12 +36,12 @@ export async function toPhoto(
   if (!ctx) throw new Error("This browser cannot process photos.");
   ctx.drawImage(source, (sw - w) / 2, (sh - h) / 2, w, h, 0, 0, canvas.width, canvas.height);
 
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.88));
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", size.quality));
   if (!blob) throw new Error("The photo could not be saved. Please try again.");
   return { blob, url: URL.createObjectURL(blob), warning: inspect(canvas) };
 }
 
-export async function fileToPhoto(file: File): Promise<Photo> {
+export async function fileToPhoto(file: File, size = FULL): Promise<Photo> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -46,7 +49,7 @@ export async function fileToPhoto(file: File): Promise<Photo> {
     throw new Error("This file could not be opened as a photo. Please choose a JPG or PNG.");
   }
   try {
-    return await toPhoto(bitmap);
+    return await toPhoto(bitmap, undefined, size);
   } finally {
     bitmap.close();
   }

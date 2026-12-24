@@ -155,6 +155,8 @@ const OrphanageApplicationSchema = new Schema<OrphanageApplicationDoc>(
   {
     timestamps: { createdAt: "created_at", updatedAt: "updated_at" },
     collection: "orphanage_applications",
+    // An unanswered section is stored as {}, not left out, so readers can rely on it.
+    minimize: false,
   }
 );
 

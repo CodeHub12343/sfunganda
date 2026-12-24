@@ -4,6 +4,7 @@ import styled from "styled-components";
 import { motion, useReducedMotion } from "framer-motion";
 import { Container } from "@/components/ui/Container";
 import { SectionLabel } from "@/components/ui/SectionLabel";
+import { Button } from "@/components/ui/Button";
 import { roadmap, type RoadmapState } from "@/data/programme";
 import { media } from "@/styles/theme";
 
@@ -161,6 +162,11 @@ export function ChainRoadmap() {
               <text x="80" y="317" textAnchor="middle" fontSize="17" fontWeight="700" fill="#0B1F3A">Foundation</text>
             </svg>
             <figcaption>An illustration of the idea. Dashed homes are still to come.</figcaption>
+            <div style={{ marginTop: "1.5rem" }}>
+              <Button href="/impact" variant="secondary">
+                See the real map and numbers
+              </Button>
+            </div>
           </Figure>
           <List>
             {roadmap.map((r) => (

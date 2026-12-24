@@ -37,6 +37,6 @@ export const roadmap: { name: string; line: string; state: RoadmapState }[] = [
   { name: "Applications and identity checks", line: "Homes apply online and confirm who they are.", state: "first" },
   { name: "Organisation checks and the public lineup", line: "Verified homes appear with their project and need.", state: "next" },
   { name: "A dashboard for every partner home", line: "Milestones, monthly reports, requests and achievements.", state: "next" },
-  { name: "Funding, repayments and giving back", line: "Opens only after legal review in each country.", state: "later" },
-  { name: "Global impact map", line: "Every partner home, and who helped whom.", state: "later" },
+  { name: "World map and impact numbers", line: "Homes, children and countries, counted from our records.", state: "next" },
+  { name: "Funding, repayments and giving back", line: "Opens only after legal review in each country. The map will then show who helped whom.", state: "later" },
 ];
