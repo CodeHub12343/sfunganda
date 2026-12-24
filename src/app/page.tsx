@@ -19,7 +19,10 @@ import { Transparency } from "@/components/sections/Transparency";
 import { Testimonials } from "@/components/sections/Testimonials";
 import { FinalCTA } from "@/components/sections/FinalCTA";
 import { MarketplacePreview } from "@/components/sections/MarketplacePreview";
-import { ProgrammePreview } from "@/components/sections/ProgrammePreview";
+import { CycleSection } from "@/components/sections/CycleSection";
+import { CommunityEngine } from "@/components/sections/CommunityEngine";
+import { OrphanagePath } from "@/components/sections/OrphanagePath";
+import { ChainRoadmap } from "@/components/sections/ChainRoadmap";
 
 // =============================================================================
 // Landing page.
@@ -53,7 +56,9 @@ export default function Home() {
         <Suspense fallback={<ImpactCounter />}>
           <LiveImpactCounter />
         </Suspense>
+        <CycleSection />
         <OurStory />
+        <CommunityEngine />
         <Suspense fallback={null}>
           <LatestVideoSlot />
         </Suspense>
@@ -63,7 +68,8 @@ export default function Home() {
           <LiveFeaturedStories />
         </Suspense>
         <OrphanageHub />
-        <ProgrammePreview />
+        <OrphanagePath />
+        <ChainRoadmap />
         <SponsorChild />
         <Volunteer />
         <MarketplacePreview />

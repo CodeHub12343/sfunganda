@@ -56,6 +56,9 @@ const Headline = styled.h1`
   span {
     display: block;
     overflow: hidden;
+    /* Room for letters like g and p, which the clip would cut off. */
+    padding-bottom: 0.16em;
+    margin-bottom: -0.16em;
   }
   em {
     font-style: italic;
@@ -114,7 +117,7 @@ const Chip = styled(motion.div)`
     color: ${({ theme }) => theme.colors.trustBlue};
     line-height: 1;
   }
-  span {
+  > span {
     font-size: 0.72rem;
     color: ${({ theme }) => theme.colors.inkMuted};
     letter-spacing: 0.02em;
@@ -184,9 +187,7 @@ export function Hero({ brand }: { brand?: HeroOverride } = {}) {
                     {i === 0 ? (
                       line
                     ) : i === 1 ? (
-                      <>
-                        <em>hope</em>, safety, and a
-                      </>
+                      <em>{line}</em>
                     ) : (
                       line
                     )}
@@ -202,15 +203,14 @@ export function Hero({ brand }: { brand?: HeroOverride } = {}) {
                 {hero.primaryCta.label} →
               </Button>
               <Button href={hero.secondaryCta.href} variant="secondary">
-                <PlayIcon /> {hero.secondaryCta.label}
+                {hero.secondaryCta.label}
               </Button>
             </Actions>
 
             <Trust>
               <ShieldIcon />
               <span>
-                In partnership with <strong>Honest Need</strong> · every gift
-                goes directly to the children
+                In partnership with <strong>Honest Need</strong>
               </span>
             </Trust>
           </Copy>
@@ -237,7 +237,7 @@ export function Hero({ brand }: { brand?: HeroOverride } = {}) {
                 transition={{ delay: 0.7 + i * 0.15, duration: 0.5 }}
               >
                 <strong>
-                  <StatCounter value={s.value} />
+                  <StatCounter value={s.value} year={s.year} />
                 </strong>
                 <span>{s.label}</span>
               </Chip>
@@ -246,14 +246,6 @@ export function Hero({ brand }: { brand?: HeroOverride } = {}) {
         </Grid>
       </Container>
     </Wrap>
-  );
-}
-
-function PlayIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
-      <path d="M5 3.5v9l7-4.5-7-4.5Z" />
-    </svg>
   );
 }
 

@@ -109,7 +109,7 @@ export function ImpactCounter({ stats = impactStats }: { stats?: Stat[] } = {}) 
           {stats.map((s) => (
             <Card key={s.label} variants={revealItem}>
               <Number>
-                <StatCounter value={s.value} suffix={s.suffix} prefix={s.prefix} />
+                <StatCounter value={s.value} suffix={s.suffix} prefix={s.prefix} year={s.year} />
               </Number>
               <Label>{s.label}</Label>
               <Detail>{s.detail}</Detail>

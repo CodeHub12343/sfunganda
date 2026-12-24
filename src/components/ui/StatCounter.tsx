@@ -8,6 +8,8 @@ type Props = {
   suffix?: string;
   prefix?: string;
   duration?: number;
+  /** A calendar year: shown as written, without a comma or count-up. */
+  year?: boolean;
 };
 
 // Count-up animation that fires once when scrolled into view.
@@ -18,7 +20,7 @@ type Props = {
 // the client, from 0 → value, after mount — if hydration is slow the
 // user sees the correct number first; if hydration is fast they see the
 // count-up. Either way they never see a stale "0".
-export function StatCounter({ value, suffix = "", prefix = "", duration = 2 }: Props) {
+export function StatCounter({ value, suffix = "", prefix = "", duration = 2, year = false }: Props) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: "-60px" });
   const reduce = useReducedMotion();
@@ -33,7 +35,7 @@ export function StatCounter({ value, suffix = "", prefix = "", duration = 2 }: P
 
   useEffect(() => {
     if (!mounted || !inView) return;
-    if (reduce) {
+    if (reduce || year) {
       setDisplay(value);
       return;
     }
@@ -44,12 +46,12 @@ export function StatCounter({ value, suffix = "", prefix = "", duration = 2 }: P
       onUpdate: (latest) => setDisplay(latest),
     });
     return () => controls.stop();
-  }, [mounted, inView, value, duration, reduce]);
+  }, [mounted, inView, value, duration, reduce, year]);
 
   return (
     <span ref={ref}>
       {prefix}
-      {formatCompact(Math.round(display))}
+      {year ? value : formatCompact(Math.round(display))}
       {suffix}
     </span>
   );

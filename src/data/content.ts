@@ -111,14 +111,14 @@ export const exploreMenu: ExploreGroup[] = [
 
 export const hero = {
   eyebrow: "Providing Hope · Creating Home · Creating Lives",
-  headline: ["Every child deserves", "hope, safety, and a", "place to call home."],
+  headline: ["A home that grows", "strong enough", "to help the next."],
   subhead:
-    "Sarah's Foundation Uganda has been a safe haven for vulnerable children since 2016. Today, in partnership with Honest Need, we provide food, education, healthcare, and love to more than 30 children — and we're building them a permanent home.",
+    "Sarah's Foundation Uganda has been a safe haven for vulnerable children since 2016. Today, in partnership with Honest Need, we care for more than 30 children. Now we're building a home that can earn its own way, and help other orphanages do the same.",
   primaryCta: { label: "Donate Now", href: "/#sponsor" },
-  secondaryCta: { label: "Read Their Story", href: "/#story" },
+  secondaryCta: { label: "See how it works", href: "/#programme" },
   floatingStats: [
     { value: 30, label: "Children cared for" },
-    { value: 2016, label: "Caring since" },
+    { value: 2016, label: "Caring since", year: true },
     { value: 40, label: "Home for 40+ planned" },
   ],
 };
@@ -127,6 +127,7 @@ export type Stat = {
   value: number;
   suffix?: string;
   prefix?: string;
+  year?: boolean;
   label: string;
   detail: string;
 };
@@ -140,6 +141,7 @@ export const impactStats: Stat[] = [
   },
   {
     value: 2016,
+    year: true,
     label: "Caring since",
     detail: "when one act of compassion became a safe haven for children.",
   },
@@ -481,10 +483,10 @@ export const testimonials: Testimonial[] = [
 
 export const finalCta = {
   eyebrow: "Join the movement",
-  title: "Together we can build a future.",
-  body: "You're not just giving — you're helping build a safe, permanent, loving home for vulnerable children in Uganda. Together we can provide hope, create opportunity, and change lives for generations.",
+  title: "Help one home. Reach the next.",
+  body: "Your gift cares for children in Uganda today, and helps build a home that can one day support others.",
   primary: { label: "Donate Now", href: "/#sponsor" },
-  secondary: { label: "Read Their Story", href: "/#story" },
+  secondary: { label: "Apply as an orphanage", href: "/apply" },
 };
 
 // =============================================================================
