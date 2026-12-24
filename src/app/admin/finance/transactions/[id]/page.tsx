@@ -149,7 +149,7 @@ const Th = styled.th`
   font-weight: 600;
   color: var(--am-ink-muted);
   padding: 8px 4px;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   border-bottom: 1px solid var(--am-border);
@@ -192,7 +192,7 @@ const EntryBullet = styled.span<{ $side: "debit" | "credit" }>`
     $side === "debit" ? "var(--am-danger-50)" : "var(--am-success-50)"};
   color: ${({ $side }) =>
     $side === "debit" ? "var(--am-danger-600)" : "var(--am-success-600)"};
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   line-height: 16px;
@@ -208,20 +208,32 @@ const EntryBody = styled.div`
 
 const ActionBar = styled.div`
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 64px;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: var(--am-surface);
-  border-top: 1px solid var(--am-border);
+  left: 12px;
+  right: 12px;
+  bottom: var(--am-above-dock);
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 10px;
+  background: var(--am-surface-raised);
+  border-radius: var(--am-radius-lg);
+  box-shadow: var(--am-shadow-3);
   display: flex;
   gap: 8px;
   z-index: var(--am-z-sticky);
+  ${amMedia.belowLg} {
+    > button {
+      flex: 1 1 auto;
+      padding: 0 12px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+  }
 
   ${amMedia.lg} {
     position: static;
+    max-width: none;
     padding: 0;
-    border-top: 0;
+    box-shadow: none;
     background: transparent;
   }
 `;
@@ -453,6 +465,7 @@ function MobileTxn({ id }: { id: string }) {
             variant="ghost"
             size="sm"
             onClick={() => router.push("/admin/finance")}
+            data-am-back
             style={{ alignSelf: "flex-start" }}
           >
             ← Back to finance
@@ -526,7 +539,7 @@ function MobileTxn({ id }: { id: string }) {
                       <Td>
                         <Mono>{l.account}</Mono>
                         {l.memo && (
-                          <div style={{ fontSize: 11, color: "var(--am-ink-muted)" }}>
+                          <div style={{ fontSize: 12, color: "var(--am-ink-muted)" }}>
                             {l.memo}
                           </div>
                         )}
@@ -553,7 +566,7 @@ function MobileTxn({ id }: { id: string }) {
                       <div style={{ minWidth: 0 }}>
                         <strong>#{e.seq}</strong>{" "}
                         <Mono style={{ color: "var(--am-ink-muted)" }}>{e.account}</Mono>
-                        <div style={{ fontSize: 11, color: "var(--am-ink-subtle)" }}>
+                        <div style={{ fontSize: 12, color: "var(--am-ink-subtle)" }}>
                           <Mono>{e.hash.slice(0, 16)}…</Mono>
                         </div>
                       </div>

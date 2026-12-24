@@ -3,6 +3,7 @@
 import styled from "styled-components";
 import { Card } from "./Card";
 import { TrendLine } from "./TrendLine";
+import { amMedia } from "./tokens";
 
 type Props = {
   label: string;
@@ -20,6 +21,24 @@ const Root = styled(Card)`
   gap: 8px;
   min-width: 0;
   min-height: 112px;
+
+  /* A sliver of rising sun in the corner. */
+  ${amMedia.belowLg} {
+    justify-content: space-between;
+    overflow: hidden;
+    &::after {
+      content: "";
+      position: absolute;
+      right: -30px;
+      bottom: -44px;
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      background: var(--am-grad-sunrise);
+      opacity: 0.16;
+      pointer-events: none;
+    }
+  }
 `;
 
 const Head = styled.div`
@@ -30,10 +49,18 @@ const Head = styled.div`
 `;
 
 const Label = styled.span`
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+
+  ${amMedia.belowLg} {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
 `;
 
 const Value = styled.div`
@@ -42,6 +69,14 @@ const Value = styled.div`
   line-height: 32px;
   color: var(--am-ink);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+
+  ${amMedia.belowLg} {
+    font-family: var(--font-playfair), "Playfair Display", Georgia, serif;
+    font-variant-numeric: lining-nums;
+    font-size: clamp(24px, 8vw, 34px);
+    line-height: 1.1;
+  }
 `;
 
 const Delta = styled.div<{ $dir: "up" | "down" | "flat" }>`

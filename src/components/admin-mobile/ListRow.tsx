@@ -2,6 +2,7 @@
 
 import styled from "styled-components";
 import { forwardRef } from "react";
+import { amMedia } from "./tokens";
 
 type Props = {
   leading?: React.ReactNode;
@@ -58,6 +59,15 @@ const Row = styled.div<{ $interactive: boolean; $selected: boolean }>`
   & + & {
     border-top: 1px solid var(--am-border);
   }
+
+  ${amMedia.belowLg} {
+    min-height: 72px;
+    padding: 14px 16px;
+    &:active {
+      background: ${({ $interactive }) =>
+        $interactive ? "var(--am-accent-50)" : "var(--am-surface)"};
+    }
+  }
 `;
 
 const Priority = styled.span<{ $color: string }>`
@@ -91,6 +101,15 @@ const Title = styled.div`
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  /* A cut-off name is no use on a narrow screen: give it a second line. */
+  ${amMedia.belowLg} {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 `;
 
 const Meta = styled.div`

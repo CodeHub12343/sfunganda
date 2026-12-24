@@ -1,17 +1,18 @@
 "use client";
 
+import NextLink from "next/link";
 import styled from "styled-components";
-import { useEffect, useRef, useState } from "react";
-import { Avatar } from "./Avatar";
-import { IconButton } from "./IconButton";
+import { useEffect, useState } from "react";
+import { amMedia } from "./tokens";
 
+/**
+ * The strip above every admin page on phones. It says where you are and, on a
+ * detail page, takes you back. It is deliberately not a second menu: moving
+ * between sections happens in the dock at the bottom and nowhere else.
+ */
 type Props = {
   title: string;
-  userName: string;
-  unread?: number;
-  onMenu: () => void;
-  onProfile: () => void;
-  onNotifications?: () => void;
+  back: { href: string; label: string } | null;
 };
 
 const Bar = styled.header`
@@ -20,111 +21,118 @@ const Bar = styled.header`
   z-index: var(--am-z-sticky);
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 56px;
-  padding: 0 8px 0 4px;
-  padding-top: env(safe-area-inset-top);
-  background: var(--am-surface);
-  border-bottom: 1px solid var(--am-border);
-  transition: box-shadow var(--am-dur-base) var(--am-ease-standard);
+  gap: 10px;
+  height: calc(56px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 16px 0;
+  color: var(--am-ink);
 
-  &[data-scrolled="true"] {
-    box-shadow: var(--am-shadow-1);
-    border-bottom-color: transparent;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: color-mix(in srgb, var(--am-bg-soft) 82%, transparent);
+    backdrop-filter: blur(16px) saturate(1.4);
+    border-bottom: 1px solid var(--am-border);
+    opacity: 0;
+    transition: opacity var(--am-dur-base) var(--am-ease-standard);
+  }
+  &[data-scrolled="true"]::before {
+    opacity: 1;
   }
 `;
 
-const Title = styled.h1`
-  flex: 1 1 auto;
-  margin: 0;
-  min-width: 0;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 24px;
-  color: var(--am-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-`;
-
-const Trailing = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 4px;
-`;
-
-const BellWrap = styled.span`
+const Sun = styled.span`
   position: relative;
-  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #103d7a;
+  &::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 10px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--am-grad-sunrise);
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 19px 0 0;
+    background: #3d8b37;
+  }
 `;
 
-const Dot = styled.span`
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: var(--am-radius-pill);
-  background: var(--am-danger-600);
-  color: #fff;
-  font-size: 10px;
+const Swap = styled.span`
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
   font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--am-surface);
+  line-height: 22px;
+
+  > span {
+    grid-area: 1 / 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition:
+      opacity var(--am-dur-base) var(--am-ease-standard),
+      transform var(--am-dur-base) var(--am-ease-standard);
+  }
+  > span[data-on="false"] {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  ${amMedia.reduceMotion} {
+    > span[data-on="false"] {
+      transform: none;
+    }
+  }
 `;
 
-const AvatarBtn = styled.button`
-  width: 44px;
-  height: 44px;
-  border: 0;
-  background: transparent;
-  padding: 6px;
-  border-radius: var(--am-radius-pill);
-  cursor: pointer;
+const BackLink = styled(NextLink)`
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 16px 0 6px;
+  margin-left: -6px;
+  border-radius: var(--am-radius-pill);
+  color: var(--am-ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+
+  > i {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+    background: var(--am-surface);
+    box-shadow: var(--am-shadow-1);
+    transition: transform var(--am-dur-base) var(--am-ease-standard);
+  }
+  &:active > i {
+    transform: translateX(-3px);
+  }
   &:focus-visible {
     outline: 2px solid var(--am-brand-500);
     outline-offset: 2px;
   }
 `;
 
-const MenuIcon = () => (
-  <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-    <path
-      d="M4 6h14M4 11h14M4 16h14"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-    />
-  </svg>
-);
-
-const BellIcon = () => (
-  <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-    <path
-      d="M5 9a6 6 0 0 1 12 0v4l1.5 2.5h-15L5 13z"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M9 17a2 2 0 0 0 4 0"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-    />
-  </svg>
-);
-
 function useScrolled(): boolean {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    const update = () => setScrolled(window.scrollY > 2);
+    const update = () => setScrolled(window.scrollY > 36);
     update();
     window.addEventListener("scroll", update, { passive: true });
     return () => window.removeEventListener("scroll", update);
@@ -132,39 +140,36 @@ function useScrolled(): boolean {
   return scrolled;
 }
 
-export function TopBar({
-  title,
-  userName,
-  unread = 0,
-  onMenu,
-  onProfile,
-  onNotifications,
-}: Props) {
+export function TopBar({ title, back }: Props) {
   const scrolled = useScrolled();
-  const ref = useRef<HTMLElement>(null);
   return (
-    <Bar ref={ref} data-scrolled={scrolled ? "true" : "false"}>
-      <IconButton label="Open menu" onClick={onMenu} icon={<MenuIcon />} />
-      <Title>{title}</Title>
-      <Trailing>
-        {onNotifications && (
-          <BellWrap>
-            <IconButton
-              label={unread > 0 ? `${unread} notifications` : "Notifications"}
-              onClick={onNotifications}
-              icon={<BellIcon />}
-            />
-            {unread > 0 && <Dot aria-hidden="true">{unread > 9 ? "9+" : unread}</Dot>}
-          </BellWrap>
-        )}
-        <AvatarBtn
-          type="button"
-          onClick={onProfile}
-          aria-label={`Profile — ${userName}`}
-        >
-          <Avatar name={userName} size="sm" />
-        </AvatarBtn>
-      </Trailing>
+    <Bar data-scrolled={scrolled ? "true" : "false"}>
+      {back ? (
+        <BackLink href={back.href} aria-label={`Back to ${back.label}`}>
+          <i aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <path
+                d="m11 4-5 5 5 5"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </i>
+          {back.label}
+        </BackLink>
+      ) : (
+        <>
+          <Sun aria-hidden="true" />
+          {/* The page's own heading is the real title; this repeats it once
+              that heading has scrolled away. */}
+          <Swap aria-hidden="true">
+            <span data-on={!scrolled}>Sarah&apos;s Foundation</span>
+            <span data-on={scrolled}>{title}</span>
+          </Swap>
+        </>
+      )}
     </Bar>
   );
 }

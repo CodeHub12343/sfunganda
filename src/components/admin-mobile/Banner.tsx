@@ -1,6 +1,7 @@
 "use client";
 
 import styled from "styled-components";
+import { amMedia } from "./tokens";
 import { useState } from "react";
 
 export type BannerTone = "info" | "success" | "warning" | "danger";
@@ -32,6 +33,11 @@ const Root = styled.div<{ $tone: BannerTone }>`
   color: var(--am-ink);
   border: 1px solid ${({ $tone }) => tones[$tone].fg};
   border-left-width: 4px;
+
+  ${amMedia.belowLg} {
+    padding: 14px 16px;
+    border: 0;
+  }
 `;
 
 const IconWrap = styled.div<{ $tone: BannerTone }>`

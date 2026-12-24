@@ -24,6 +24,9 @@ type Home = {
 };
 
 const Name = styled(Link)`
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font-size: 15px;
   font-weight: 600;
   color: var(--am-brand-600);

@@ -1,7 +1,9 @@
 "use client";
 
-import styled, { keyframes, css } from "styled-components";
-import { useEffect, useRef, useCallback } from "react";
+import styled, { css } from "styled-components";
+import { AnimatePresence, MotionConfig, motion, useDragControls } from "framer-motion";
+import { amMedia } from "./tokens";
+import { useEffect, useRef, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 
 export type SheetVariant = "bottom" | "full";
@@ -18,30 +20,14 @@ type Props = {
   dismissible?: boolean;
 };
 
-const fadeIn = keyframes`
-  from { opacity: 0; }
-  to { opacity: 1; }
-`;
-
-const slideUp = keyframes`
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
-`;
-
-const fadeRise = keyframes`
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-`;
-
-const Backdrop = styled.div`
+const Backdrop = styled(motion.div)`
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.5);
   z-index: var(--am-z-sheet-backdrop);
-  animation: ${fadeIn} var(--am-dur-base) var(--am-ease-standard);
 `;
 
-const Panel = styled.div<{ $variant: SheetVariant }>`
+const Panel = styled(motion.div)<{ $variant: SheetVariant }>`
   position: fixed;
   z-index: var(--am-z-sheet);
   background: var(--am-surface-raised);
@@ -61,25 +47,24 @@ const Panel = styled.div<{ $variant: SheetVariant }>`
           border-radius: var(--am-radius-xl) var(--am-radius-xl) 0 0;
           max-height: 90dvh;
           padding-bottom: env(safe-area-inset-bottom);
-          animation: ${slideUp} var(--am-dur-slow) var(--am-ease-emphasis);
         `
       : css`
           inset: 0;
-          animation: ${fadeRise} var(--am-dur-base) var(--am-ease-standard);
-          transform-origin: top center;
         `}
+`;
 
-  @media (prefers-reduced-motion: reduce) {
-    animation: ${fadeIn} var(--am-dur-base) var(--am-ease-standard);
-  }
+/** Handle and title together: the part you pull down to close. */
+const Handle = styled.div<{ $drag: boolean }>`
+  flex-shrink: 0;
+  ${({ $drag }) => $drag && "touch-action: none; cursor: grab;"}
 `;
 
 const Grabber = styled.div`
-  width: 36px;
-  height: 4px;
+  width: 44px;
+  height: 5px;
   border-radius: var(--am-radius-pill);
   background: var(--am-border-strong);
-  margin: 8px auto 0;
+  margin: 10px auto 0;
 `;
 
 const Header = styled.div`
@@ -95,6 +80,12 @@ const Title = styled.h2`
   font-weight: 600;
   line-height: 26px;
   color: var(--am-ink);
+  ${amMedia.belowLg} {
+    font-family: var(--font-playfair), "Playfair Display", Georgia, serif;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 30px;
+  }
 `;
 
 const Desc = styled.p`
@@ -109,6 +100,13 @@ const Body = styled.div`
   overflow-y: auto;
   padding: 8px 16px 16px;
   overscroll-behavior: contain;
+  ${amMedia.belowLg} {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
 `;
 
 const Footer = styled.div`
@@ -119,8 +117,10 @@ const Footer = styled.div`
 `;
 
 const CloseBtn = styled.button`
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  margin-left: auto;
   border-radius: var(--am-radius-pill);
   border: 0;
   background: var(--am-bg-soft);
@@ -220,37 +220,84 @@ export function Sheet({
     };
   }, [open]);
 
-  if (!open || typeof document === "undefined") return null;
+  const drag = useDragControls();
+  // The portal appears with the first opening and then stays, so closing can
+  // play out instead of the panel vanishing.
+  const [used, setUsed] = useState(false);
+  useEffect(() => {
+    if (open) setUsed(true);
+  }, [open]);
+
+  if ((!open && !used) || typeof document === "undefined") return null;
+  const draggable = variant === "bottom" && dismissible;
 
   return createPortal(
-    <>
-      <Backdrop onClick={dismissible ? onClose : undefined} aria-hidden="true" />
-      <Panel
-        ref={panelRef}
-        $variant={variant}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={labelledBy ?? (title ? titleId : undefined)}
-        aria-describedby={description ? descId : undefined}
-        tabIndex={-1}
-        onKeyDown={handleKey}
-      >
-        {variant === "bottom" && <Grabber aria-hidden="true" />}
-        {(title || dismissible) && (
-          <Header>
-            {title && <Title id={titleId}>{title}</Title>}
-            {dismissible && (
-              <CloseBtn type="button" onClick={onClose} aria-label="Close">
-                <CloseIcon />
-              </CloseBtn>
-            )}
-          </Header>
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>
+        {open && (
+          <Backdrop
+            key="backdrop"
+            onClick={dismissible ? onClose : undefined}
+            aria-hidden="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, pointerEvents: "none" }}
+            transition={{ duration: 0.2 }}
+          />
         )}
-        {description && <Desc id={descId}>{description}</Desc>}
-        <Body>{children}</Body>
-        {footer && <Footer>{footer}</Footer>}
-      </Panel>
-    </>,
+        {open && (
+          <Panel
+            key="panel"
+            ref={panelRef}
+            $variant={variant}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={labelledBy ?? (title ? titleId : undefined)}
+            aria-describedby={description ? descId : undefined}
+            tabIndex={-1}
+            onKeyDown={handleKey}
+            initial={variant === "bottom" ? { y: "100%" } : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={
+              variant === "bottom"
+                ? { y: "100%", transition: { duration: 0.22, ease: "easeIn" } }
+                : { opacity: 0, transition: { duration: 0.15 } }
+            }
+            transition={{ type: "spring", stiffness: 420, damping: 40 }}
+            drag={draggable ? "y" : false}
+            dragControls={drag}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.9 }}
+            onDragEnd={(_, info) => {
+              if (info.offset.y > 110 || info.velocity.y > 600) onClose();
+            }}
+          >
+            <Handle
+              $drag={draggable}
+              onPointerDown={(e) => {
+                if (draggable && !(e.target as HTMLElement).closest("button")) drag.start(e);
+              }}
+            >
+              {variant === "bottom" && <Grabber aria-hidden="true" />}
+              {(title || dismissible) && (
+                <Header>
+                  {title && <Title id={titleId}>{title}</Title>}
+                  {dismissible && (
+                    <CloseBtn type="button" onClick={onClose} aria-label="Close">
+                      <CloseIcon />
+                    </CloseBtn>
+                  )}
+                </Header>
+              )}
+            </Handle>
+            {description && <Desc id={descId}>{description}</Desc>}
+            <Body>{children}</Body>
+            {footer && <Footer>{footer}</Footer>}
+          </Panel>
+        )}
+      </AnimatePresence>
+    </MotionConfig>,
     document.body
   );
 }

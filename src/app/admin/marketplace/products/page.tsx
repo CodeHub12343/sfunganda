@@ -40,6 +40,12 @@ const TopRow = styled.div`
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  > :first-child {
+    flex: 1 1 260px;
+  }
+  > a {
+    display: inline-flex;
+  }
 `;
 
 const Chips = styled.div`

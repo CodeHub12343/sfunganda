@@ -2,6 +2,7 @@
 
 import styled from "styled-components";
 import { forwardRef } from "react";
+import { amMedia } from "./tokens";
 
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "ref"> & {
   onClear?: () => void;
@@ -15,7 +16,7 @@ const Wrap = styled.div`
 
 const Icon = styled.span`
   position: absolute;
-  left: 12px;
+  left: 16px;
   display: inline-flex;
   color: var(--am-ink-subtle);
   pointer-events: none;
@@ -35,6 +36,15 @@ const Input = styled.input`
   -webkit-appearance: none;
   appearance: none;
 
+  ${amMedia.belowLg} {
+    min-height: 52px;
+    padding: 0 48px;
+    border-color: transparent;
+    border-radius: 18px;
+    box-shadow: var(--am-shadow-1), inset 0 0 0 1px var(--am-border);
+    font-size: 16px;
+  }
+
   &::placeholder {
     color: var(--am-ink-subtle);
   }
@@ -48,8 +58,8 @@ const Input = styled.input`
 const Clear = styled.button`
   position: absolute;
   right: 6px;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--am-radius-pill);
   border: 0;
   background: transparent;

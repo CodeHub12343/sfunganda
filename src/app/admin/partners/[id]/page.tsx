@@ -12,6 +12,7 @@ import {
   Items,
   Label,
   MILESTONE_LABEL,
+  LinkPills,
   Muted,
   Page,
   REPORT_LABEL,
@@ -143,7 +144,7 @@ export default function PartnerHome({ params }: { params: Promise<{ id: string }
   if (!data) {
     return (
       <Page>
-        <Back href="/admin/partners">← Partner homes</Back>
+        <Back data-am-back href="/admin/partners">← Partner homes</Back>
         {error ? (
           <EmptyState title="Could not open this home" description={error} action={<Button onClick={load}>Try again</Button>} />
         ) : (
@@ -162,7 +163,7 @@ export default function PartnerHome({ params }: { params: Promise<{ id: string }
 
   return (
     <Page>
-      <Back href="/admin/partners">← Partner homes</Back>
+      <Back data-am-back href="/admin/partners">← Partner homes</Back>
       <div>
         <Row>
           <Title>{home.name}</Title>
@@ -171,10 +172,13 @@ export default function PartnerHome({ params }: { params: Promise<{ id: string }
         </Row>
         <Muted>
           {[home.region, home.country].filter(Boolean).join(", ")}
-          {home.children_supported != null && ` · ${home.children_supported} children`} ·{" "}
-          <Link href={`/admin/applications/${data.application_id}`}>Application</Link> · <Link href={`/admin/funding/${id}`}>Funding</Link> ·{" "}
-          <Link href={`/admin/pay-forward/${id}`}>Pay it forward</Link>
+          {home.children_supported != null && ` · ${home.children_supported} children`}
         </Muted>
+        <LinkPills>
+          <Link href={`/admin/applications/${data.application_id}`}>Application</Link>
+          <Link href={`/admin/funding/${id}`}>Funding</Link>
+          <Link href={`/admin/pay-forward/${id}`}>Pay it forward</Link>
+        </LinkPills>
       </div>
       {home.status === "active" && data.overdue.length > 0 && (
         <Banner tone="warning" title="Reports not received">

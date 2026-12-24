@@ -419,7 +419,7 @@ export default function ReviewVerification({ params }: { params: Promise<{ id: s
   if (error && !data) {
     return (
       <Page>
-        <Back href="/admin/verifications">← Identity checks</Back>
+        <Back data-am-back href="/admin/verifications">← Identity checks</Back>
         <EmptyState
           title="Could not open this check"
           description={error}
@@ -475,7 +475,7 @@ export default function ReviewVerification({ params }: { params: Promise<{ id: s
 
   return (
     <Page>
-      <Back href="/admin/verifications">← Identity checks</Back>
+      <Back data-am-back href="/admin/verifications">← Identity checks</Back>
       <Head>
         <h1>{data.person_name}</h1>
         <Badge tone={status?.tone}>{status?.label ?? data.result}</Badge>

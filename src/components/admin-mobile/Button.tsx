@@ -2,6 +2,7 @@
 
 import styled, { css } from "styled-components";
 import { forwardRef } from "react";
+import { amMedia } from "./tokens";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "icon";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -135,6 +136,10 @@ const Root = styled.button<{
   width: ${({ $fullWidth }) => ($fullWidth ? "100%" : "auto")};
   ${({ $size }) => sizes[$size]}
   ${({ $variant }) => variants[$variant]}
+
+  ${amMedia.belowLg} {
+    min-height: ${({ $size }) => ($size === "lg" ? 56 : $size === "sm" ? 44 : 48)}px;
+  }
 
   &:focus-visible {
     outline: 2px solid var(--am-brand-500);

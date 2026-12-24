@@ -69,7 +69,7 @@ const Page = styled.div`
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  padding-bottom: var(--am-above-dock);
 
   ${amMedia.lg} {
     padding-bottom: 0;
@@ -183,7 +183,7 @@ const MilestoneMeta = styled.div`
 `;
 
 const Select = styled.select`
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 10px;
   border-radius: var(--am-radius-md);
   background: var(--am-surface);
@@ -195,19 +195,31 @@ const Select = styled.select`
 
 const ActionBar = styled.div`
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 64px;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: var(--am-surface);
-  border-top: 1px solid var(--am-border);
+  left: 12px;
+  right: 12px;
+  bottom: var(--am-above-dock);
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 10px;
+  background: var(--am-surface-raised);
+  border-radius: var(--am-radius-lg);
+  box-shadow: var(--am-shadow-3);
   display: flex;
   gap: 8px;
   z-index: var(--am-z-sticky);
+  ${amMedia.belowLg} {
+    > button {
+      flex: 1 1 auto;
+      padding: 0 12px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+  }
   ${amMedia.lg} {
     position: static;
+    max-width: none;
     padding: 0;
-    border-top: 0;
+    box-shadow: none;
     background: transparent;
   }
 `;

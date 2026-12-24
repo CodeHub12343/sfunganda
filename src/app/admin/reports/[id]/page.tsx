@@ -2,9 +2,7 @@
 
 import { use, useCallback, useEffect, useState } from "react";
 import styled from "styled-components";
-import { Button } from "@/components/ui/Button";
-import { ErrorState, LoadingState } from "@/components/ui/States";
-import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Badge, Button, Card, EmptyState, Skeleton, amMedia } from "@/components/admin-mobile";
 import { useToast } from "@/components/ui/Toast";
 import { api, ApiClientError } from "@/lib/api";
 
@@ -38,71 +36,109 @@ type Report = {
   version: number;
 };
 
-const Head = styled.header`
+const Page = styled.div`
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 1.5rem;
-  h2 {
-    font-family: ${({ theme }) => theme.font.heading};
-    color: ${({ theme }) => theme.colors.trustBlue};
-    margin: 0;
-    font-size: 1.6rem;
+  flex-direction: column;
+  gap: 16px;
+`;
+
+const Title = styled.h1`
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--am-ink);
+`;
+
+
+const Meta = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--am-ink-muted);
+`;
+
+const Actions = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  ${amMedia.lg} {
+    display: flex;
   }
 `;
 
 const Grid = styled.div`
   display: grid;
-  gap: 1.25rem;
-  @media (min-width: 960px) {
+  gap: 16px;
+  ${amMedia.lg} {
     grid-template-columns: 1.4fr 1fr;
+    align-items: start;
   }
 `;
 
-const Card = styled.section`
-  background: #fff;
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radius.md};
-  padding: 1.25rem 1.5rem;
+const SectionTitle = styled.h2`
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--am-ink);
 `;
 
 const Field = styled.label`
   display: grid;
-  gap: 0.3rem;
-  margin-bottom: 0.9rem;
-  span {
-    font-size: 0.82rem;
-    font-weight: 600;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--am-ink);
+  small {
+    font-weight: 500;
+    font-size: 13px;
+    color: var(--am-ink-muted);
   }
   input,
   textarea {
-    padding: 0.6rem 0.8rem;
-    border-radius: ${({ theme }) => theme.radius.md};
-    border: 1px solid ${({ theme }) => theme.colors.border};
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--am-border-strong);
+    border-radius: var(--am-radius-md);
+    background: var(--am-surface);
+    color: var(--am-ink);
     font: inherit;
-  }
-  textarea {
-    min-height: 180px;
-    font-family: inherit;
+    font-weight: 400;
     line-height: 1.5;
   }
 `;
 
-const KV = styled.div`
+const Figures = styled.dl`
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 0.3rem 1rem;
-  margin-top: 0.75rem;
-  dt {
-    color: ${({ theme }) => theme.colors.inkMuted};
-    font-size: 0.82rem;
-  }
+  margin: 0;
+  font-size: 14px;
+  dt,
   dd {
     margin: 0;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    font-size: 0.92rem;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--am-border);
   }
+  dt {
+    color: var(--am-ink-muted);
+  }
+  dd {
+    text-align: right;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--am-ink);
+  }
+`;
+
+const Fine = styled.p`
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--am-ink-muted);
+  overflow-wrap: anywhere;
 `;
 
 function money(cents: number, ccy: string): string {
@@ -176,84 +212,106 @@ export default function ReportEditor({ params }: { params: Promise<{ id: string 
     }
   }
 
-  if (err) return <ErrorState message={err} retry={load} />;
-  if (!report) return <LoadingState />;
+  if (err)
+    return (
+      <EmptyState
+        title="Could not load this report"
+        description={err}
+        action={<Button onClick={load}>Try again</Button>}
+      />
+    );
+  if (!report) return <Skeleton height={320} radius="var(--am-radius-lg)" />;
+  const snap = report.snapshot;
+  const amount = (cents: number) => money(cents, snap?.finance.base_currency ?? "USD");
 
   return (
-    <div>
-      <Head>
-        <div>
-          <h2>{report.title}</h2>
-          <p style={{ color: "#6b7280", margin: 0 }}>
-            {report.period_kind} · {report.period_code} · <StatusBadge tone="info">{report.state}</StatusBadge>
-          </p>
-        </div>
-        <div style={{ display: "flex", gap: "0.5rem" }}>
-          <Button onClick={save}>Save editorial</Button>
-          <Button onClick={compile} variant="secondary">
-            Recompile numbers
-          </Button>
-        </div>
-      </Head>
+    <Page>
+      <div>
+        <Title>{report.title}</Title>
+        <Meta>
+          <Badge tone="info">{report.state.replace(/_/g, " ")}</Badge>
+          <span>
+            {report.period_kind} · {report.period_code}
+          </span>
+        </Meta>
+      </div>
+      <Actions>
+        <Button onClick={save}>Save text</Button>
+        <Button onClick={compile} variant="secondary">
+          Update numbers
+        </Button>
+      </Actions>
 
       <Grid>
         <Card>
-          <h3 style={{ marginTop: 0 }}>Editorial</h3>
+          <SectionTitle>Text</SectionTitle>
           <Field>
-            <span>Title</span>
+            Title
             <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
           </Field>
           <Field>
-            <span>Summary (max 2000 chars — shown at the top of the PDF)</span>
-            <textarea value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={2000} />
+            Summary
+            <small>Shown at the top of the PDF, up to 2,000 characters.</small>
+            <textarea
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+              maxLength={2000}
+              rows={5}
+            />
           </Field>
           <Field>
-            <span>Body (markdown — paragraphs separated by blank lines)</span>
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={50_000} rows={14} />
+            Full report
+            <small>Leave an empty line between paragraphs.</small>
+            <textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              maxLength={50_000}
+              rows={14}
+            />
           </Field>
           <Field>
-            <span>Highlighted accomplishments (one public id per line)</span>
+            Highlighted accomplishments
+            <small>One public ID on each line.</small>
             <textarea value={accs} onChange={(e) => setAccs(e.target.value)} rows={5} />
           </Field>
         </Card>
 
         <Card>
-          <h3 style={{ marginTop: 0 }}>Snapshot (frozen numbers)</h3>
-          {report.snapshot ? (
+          <SectionTitle>Numbers for this period</SectionTitle>
+          {snap ? (
             <>
-              <p style={{ margin: 0 }}>
-                Content hash: <code>{report.snapshot.content_hash.slice(0, 20)}…</code>
-                <br />
-                Compiler: <code>{report.snapshot.compiler_version}</code>
-              </p>
-              <KV>
+              <Figures>
                 <dt>Projects</dt>
-                <dd>{report.snapshot.totals.projects}</dd>
+                <dd>{snap.totals.projects}</dd>
                 <dt>Communities</dt>
-                <dd>{report.snapshot.totals.communities}</dd>
+                <dd>{snap.totals.communities}</dd>
                 <dt>Accomplishments</dt>
-                <dd>{report.snapshot.totals.accomplishments}</dd>
+                <dd>{snap.totals.accomplishments}</dd>
                 <dt>Businesses</dt>
-                <dd>{report.snapshot.totals.businesses}</dd>
+                <dd>{snap.totals.businesses}</dd>
                 <dt>Donations received</dt>
-                <dd>{money(report.snapshot.finance.donations_received_base_cents, report.snapshot.finance.base_currency)}</dd>
+                <dd>{amount(snap.finance.donations_received_base_cents)}</dd>
                 <dt>Operating expenses</dt>
-                <dd>{money(report.snapshot.finance.operating_expenses_base_cents, report.snapshot.finance.base_currency)}</dd>
+                <dd>{amount(snap.finance.operating_expenses_base_cents)}</dd>
                 <dt>Programme expenses</dt>
-                <dd>{money(report.snapshot.finance.programme_expenses_base_cents, report.snapshot.finance.base_currency)}</dd>
+                <dd>{amount(snap.finance.programme_expenses_base_cents)}</dd>
                 <dt>Business revenue</dt>
-                <dd>{money(report.snapshot.finance.business_revenue_base_cents, report.snapshot.finance.base_currency)}</dd>
+                <dd>{amount(snap.finance.business_revenue_base_cents)}</dd>
                 <dt>Sustainability</dt>
-                <dd>{(report.snapshot.finance.sustainability_ratio * 100).toFixed(0)}%</dd>
-              </KV>
+                <dd>{(snap.finance.sustainability_ratio * 100).toFixed(0)}%</dd>
+              </Figures>
+              <Fine>
+                Fingerprint {snap.content_hash.slice(0, 20)}… · version {snap.compiler_version}
+              </Fine>
             </>
           ) : (
-            <p style={{ color: "#6b7280" }}>
-              No snapshot yet — compile to freeze the numbers for this period.
-            </p>
+            <EmptyState
+              title="No numbers yet"
+              description="Choose “Update numbers” to freeze the figures for this period."
+            />
           )}
         </Card>
       </Grid>
-    </div>
+    </Page>
   );
 }

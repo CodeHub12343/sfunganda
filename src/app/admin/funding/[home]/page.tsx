@@ -15,7 +15,7 @@ import {
   type Agreement,
   type Movement,
 } from "@/components/funding/shared";
-import { H2, Items, Label, Muted, Page, Row, Stack, Text, Title, day, money } from "@/components/partner/kit";
+import { H2, Items, Label, LinkPills, Muted, Page, Row, Stack, Text, Title, day, money } from "@/components/partner/kit";
 import { ApiClientError, api } from "@/lib/api";
 import { AgreementForm } from "./AgreementForm";
 
@@ -131,15 +131,15 @@ export default function HomeFunding({ params }: { params: Promise<{ home: string
 
   return (
     <Page>
-      <Muted>
+      <Muted data-am-back>
         <Link href="/admin/funding">← Funding</Link>
       </Muted>
       <Row style={{ justifyContent: "space-between" }}>
         <div>
           <Title>Funding: {data.home.name}</Title>
-          <Muted>
+          <LinkPills>
             <Link href={`/admin/partners/${data.home.id}`}>Open the home</Link>
-          </Muted>
+          </LinkPills>
         </div>
         {can.prepare && !form && data.home.status === "active" && <Button onClick={() => setForm("new")}>New agreement</Button>}
       </Row>

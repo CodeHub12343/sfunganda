@@ -41,7 +41,7 @@ const Group = styled.div`
 
 const GroupTitle = styled.h2`
   margin: 0 4px 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -93,7 +93,7 @@ const UserName = styled.div`
 `;
 
 const UserRoles = styled.div`
-  font-size: 11px;
+  font-size: 12px;
   color: var(--am-ink-muted);
   margin-top: 2px;
 `;

@@ -83,7 +83,7 @@ const JumpBar = styled.div`
 
 const JumpInput = styled.input`
   flex: 1 1 auto;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 12px;
   border-radius: var(--am-radius-md);
   background: var(--am-surface);
@@ -105,7 +105,7 @@ const DayHeader = styled.h2`
   padding: 6px 12px;
   background: var(--am-bg-soft);
   border-radius: var(--am-radius-md);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;

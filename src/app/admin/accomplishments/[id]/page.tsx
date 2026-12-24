@@ -293,7 +293,7 @@ export default function AdminAccomplishmentDetail({
       )}
 
       <Link
-        href="/admin/accomplishments"
+        data-am-back href="/admin/accomplishments"
         style={{ color: "var(--am-brand-500)", textDecoration: "none", fontSize: 14 }}
       >
         ← Back to all accomplishments

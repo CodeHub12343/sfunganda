@@ -373,7 +373,7 @@ export default function ReviewApplication({ params }: { params: Promise<{ id: st
   if (!data) {
     return (
       <Page>
-        <Back href="/admin/applications">← Applications</Back>
+        <Back data-am-back href="/admin/applications">← Applications</Back>
         {error ? (
           <EmptyState
             title="Could not open this application"
@@ -405,7 +405,7 @@ export default function ReviewApplication({ params }: { params: Promise<{ id: st
 
   return (
     <Page>
-      <Back href="/admin/applications">← Applications</Back>
+      <Back data-am-back href="/admin/applications">← Applications</Back>
       <Head>
         <h1>{p.name}</h1>
         <Badge tone={status?.tone}>{status?.label ?? data.status}</Badge>

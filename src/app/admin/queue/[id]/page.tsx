@@ -172,12 +172,12 @@ const DiffLine = styled.div<{ $kind: "same" | "add" | "del" }>`
 const DL = styled.dl`
   margin: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px 12px;
 `;
 
 const DT = styled.dt`
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -217,20 +217,32 @@ const TLDot = styled.span`
 
 const ActionBar = styled.div`
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 64px;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: var(--am-surface);
-  border-top: 1px solid var(--am-border);
+  left: 12px;
+  right: 12px;
+  bottom: var(--am-above-dock);
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 10px;
+  background: var(--am-surface-raised);
+  border-radius: var(--am-radius-lg);
+  box-shadow: var(--am-shadow-3);
   display: flex;
   gap: 8px;
   z-index: var(--am-z-sticky);
+  ${amMedia.belowLg} {
+    > button {
+      flex: 1 1 auto;
+      padding: 0 12px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+  }
 
   ${amMedia.lg} {
     position: static;
+    max-width: none;
     padding: 0;
-    border-top: 0;
+    box-shadow: none;
     background: transparent;
   }
 `;
@@ -376,6 +388,7 @@ function MobileReview({ id }: { id: string }) {
             variant="ghost"
             size="sm"
             onClick={() => router.push("/admin/queue")}
+            data-am-back
             style={{ alignSelf: "flex-start" }}
           >
             ← Back to queue

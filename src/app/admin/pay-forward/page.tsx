@@ -127,7 +127,7 @@ export default function PayForwardPage() {
                 {data.homes.map((h) => (
                   <li key={h.id}>
                     <strong>{h.name}</strong>
-                    <Link href={`/admin/pay-forward/${h.id}`} style={{ fontSize: 14, fontWeight: 600, color: "var(--am-brand-600)" }}>
+                    <Link href={`/admin/pay-forward/${h.id}`} style={{ display: "inline-flex", alignItems: "center", minHeight: 44, fontSize: 14, fontWeight: 600, color: "var(--am-brand-600)" }}>
                       Reviews and gifts<Unseen> of {h.name}</Unseen>
                     </Link>
                   </li>

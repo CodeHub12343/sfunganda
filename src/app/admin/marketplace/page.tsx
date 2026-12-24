@@ -4,7 +4,9 @@ import styled from "styled-components";
 import NextLink from "next/link";
 import {
   Card,
+  Icon,
   amMedia,
+  type NavIcon,
 } from "@/components/admin-mobile";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +25,7 @@ const Title = styled.h1`
 `;
 
 const Sub = styled.p`
-  margin: -8px 0 0;
+  margin: 6px 0 0;
   font-size: 14px;
   color: var(--am-ink-muted);
 `;
@@ -61,7 +63,7 @@ const StatValue = styled.span`
 
 const QuickLinks = styled.div`
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   ${amMedia.md} {
     grid-template-columns: repeat(2, 1fr);
@@ -87,11 +89,12 @@ const QuickInner = styled(Card)`
   }
 `;
 
-const QuickIcon = styled.div<{ $bg: string }>`
+const QuickIcon = styled.div`
   width: 48px;
   height: 48px;
-  border-radius: 14px;
-  background: ${({ $bg }) => $bg};
+  border-radius: 16px;
+  background: var(--am-accent-50);
+  color: var(--am-accent-ink);
   display: grid;
   place-items: center;
   font-size: 1.3rem;
@@ -130,13 +133,11 @@ const STATS = [
   { label: "Suppliers", value: "0", trend: null },
 ];
 
-const LINKS = [
-  { href: "/admin/marketplace/products", icon: "📦", bg: "#EFF6FF", title: "Products", desc: "Add, edit, and manage product listings" },
-  { href: "/admin/marketplace/products/new", icon: "➕", bg: "#F0FDF4", title: "Add Product", desc: "Create a new product listing" },
-  { href: "/admin/marketplace/orders", icon: "📋", bg: "#FEF3C7", title: "Orders", desc: "View and manage customer orders" },
-  { href: "/admin/marketplace/suppliers", icon: "🤝", bg: "#FFF7ED", title: "Suppliers", desc: "Manage suppliers and integrations" },
-  { href: "/admin/finance/transactions", icon: "💰", bg: "#ECFDF5", title: "Finances", desc: "Sales, margins, and allocations" },
-  { href: "/admin/marketplace/products", icon: "🏷️", bg: "#FAF5FF", title: "Categories", desc: "Manage product categories" },
+const LINKS: { href: string; icon: NavIcon; title: string; desc: string }[] = [
+  { href: "/admin/marketplace/products", icon: "shopping-bag", title: "Products", desc: "See and manage what is listed" },
+  { href: "/admin/marketplace/orders", icon: "clipboard", title: "Orders", desc: "Follow customer orders" },
+  { href: "/admin/marketplace/suppliers", icon: "users", title: "Suppliers", desc: "The businesses you work with" },
+  { href: "/admin/finance", icon: "wallet", title: "Finance", desc: "Money in and out" },
 ];
 
 const EmptyOrders = styled.div`
@@ -167,7 +168,7 @@ export default function AdminMarketplaceDashboard() {
         {LINKS.map((l) => (
           <QuickCard key={l.href} href={l.href}>
             <QuickInner>
-              <QuickIcon $bg={l.bg}>{l.icon}</QuickIcon>
+              <QuickIcon><Icon name={l.icon} size={24} /></QuickIcon>
               <QuickBody>
                 <QuickTitle>{l.title}</QuickTitle>
                 <QuickDesc>{l.desc}</QuickDesc>

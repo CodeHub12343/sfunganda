@@ -1,6 +1,7 @@
 "use client";
 
 import styled from "styled-components";
+import { amMedia } from "./tokens";
 
 export type BadgeTone =
   | "neutral"
@@ -36,12 +37,26 @@ const Root = styled.span<{ $tone: BadgeTone }>`
   background: ${({ $tone }) => tones[$tone].bg};
   color: ${({ $tone }) => tones[$tone].fg};
   border: 1px solid ${({ $tone }) => tones[$tone].border};
-  font-size: 11px;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 12px;
   font-weight: 600;
   line-height: 16px;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   white-space: nowrap;
+  ${amMedia.belowLg} {
+    min-height: 24px;
+    padding: 2px 10px;
+    font-size: 12px;
+    letter-spacing: 0;
+    text-transform: none;
+    > span::first-letter {
+      text-transform: uppercase;
+    }
+    > span {
+      display: inline-block;
+    }
+  }
   & svg {
     width: 12px;
     height: 12px;

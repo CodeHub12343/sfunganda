@@ -18,6 +18,7 @@
   /* Warm secondary — sunriseOrange, drawn from the logo. */
   --am-accent-500: #f28c28;
   --am-accent-50: #fff2e2;
+  --am-accent-ink: #a85a08;
 
   /* Status — foundationGreen for success, hopeGold for warn, warm red for
      danger, skyBlue for info. Each paired with a tinted surface for banners. */
@@ -87,6 +88,7 @@
 
     --am-accent-500: #f7b733;
     --am-accent-50: rgba(247, 183, 51, 0.14);
+  --am-accent-ink: #f7b733;
 
     --am-success-600: #6cb366;
     --am-success-50: rgba(108, 179, 102, 0.14);
@@ -122,6 +124,7 @@
 
   --am-accent-500: #f7b733;
   --am-accent-50: rgba(247, 183, 51, 0.14);
+  --am-accent-ink: #f7b733;
 
   --am-success-600: #6cb366;
   --am-success-50: rgba(108, 179, 102, 0.14);
@@ -147,6 +150,23 @@
   --am-shadow-1: 0 0 0 1px var(--am-border);
   --am-shadow-2: 0 0 0 1px var(--am-border);
   --am-shadow-3: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+/* Phones and tablets: rounder shapes, and one place that says how much room
+   the floating dock needs so nothing is ever hidden behind it. */
+@media (max-width: 1023px) {
+  :root {
+    --am-radius-sm: 10px;
+    --am-radius-md: 16px;
+    --am-radius-lg: 24px;
+    --am-radius-xl: 32px;
+    --am-shadow-1: 0 1px 2px rgba(8, 23, 53, 0.04), 0 8px 24px rgba(8, 23, 53, 0.05);
+  }
+}
+:root {
+  --am-dock-height: 64px;
+  --am-dock-gap: calc(12px + env(safe-area-inset-bottom));
+  --am-above-dock: calc(var(--am-dock-height) + var(--am-dock-gap) + 12px);
 }
 
 /* Accessibility: honour reduced motion by shortening durations. */

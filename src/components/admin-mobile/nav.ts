@@ -35,6 +35,7 @@ export type NavIcon =
   | "clipboard"
   | "badge-check"
   | "heart"
+  | "grid"
   | "more";
 
 export const NAV: NavLink[] = [
@@ -237,6 +238,21 @@ export function titleFor(pathname: string): string {
     (a, b) => b.href.length - a.href.length
   )[0];
   return prefix?.label ?? "Admin";
+}
+
+/**
+ * Where the mobile header's back arrow goes. Null on the pages the menu links
+ * to directly; every deeper page returns to the screen it was opened from.
+ */
+export function parentOf(pathname: string): { href: string; label: string } | null {
+  if (NAV.some((n) => n.href === pathname)) return null;
+  let href = pathname.replace(/\/+$/, "").replace(/\/[^/]+$/, "");
+  // Transactions are listed on the finance page; they have no index of their own.
+  if (href === "/admin/finance/transactions") href = "/admin/finance";
+  if (!href.startsWith("/admin")) return null;
+  const label =
+    href === "/admin/marketplace/products" ? "Products" : titleFor(href);
+  return { href, label };
 }
 
 export function isActive(pathname: string, href: string): boolean {

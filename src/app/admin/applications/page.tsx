@@ -30,7 +30,7 @@ const Title = styled.h1`
 `;
 
 const Lede = styled.p`
-  margin: -8px 0 0;
+  margin: 6px 0 0;
   font-size: 14px;
   line-height: 1.55;
   color: var(--am-ink-muted);

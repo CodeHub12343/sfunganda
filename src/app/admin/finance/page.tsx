@@ -103,7 +103,7 @@ const Hero = styled(Card)`
 `;
 
 const HeroLabel = styled.div`
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -155,7 +155,7 @@ const FundName = styled.div`
 `;
 
 const FundSub = styled.div`
-  font-size: 11px;
+  font-size: 12px;
   color: var(--am-ink-subtle);
 `;
 
@@ -168,7 +168,7 @@ const FundBalance = styled.div`
 `;
 
 const FundMeta = styled.div`
-  font-size: 11px;
+  font-size: 12px;
   color: var(--am-ink-muted);
   margin-top: 4px;
 `;
@@ -219,11 +219,11 @@ const Amount = styled.span<{ $neg?: boolean }>`
 
 const Grid = styled.div`
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 
   ${amMedia.lg} {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 `;
 
@@ -340,13 +340,13 @@ function MobileFinance() {
         )}
         <HeroRow>
           <HeroStat>
-            <div style={{ opacity: 0.8, fontSize: 11, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+            <div style={{ opacity: 0.8, fontSize: 12, letterSpacing: "0.06em", textTransform: "uppercase" }}>
               Donations in
             </div>
             <HeroStatValue>{money(totals.in, totals.currency)}</HeroStatValue>
           </HeroStat>
           <HeroStat>
-            <div style={{ opacity: 0.8, fontSize: 11, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+            <div style={{ opacity: 0.8, fontSize: 12, letterSpacing: "0.06em", textTransform: "uppercase" }}>
               Expenses out
             </div>
             <HeroStatValue>{money(totals.out, totals.currency)}</HeroStatValue>

@@ -174,6 +174,29 @@ export const Muted = styled.p`
   line-height: 1.5;
   color: var(--am-ink-muted);
 `;
+/** Links to the same home's other pages, big enough for a thumb. */
+export const LinkPills = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: var(--am-radius-pill);
+    background: var(--am-brand-50);
+    color: var(--am-brand-600);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  a:focus-visible {
+    outline: 2px solid var(--am-brand-500);
+    outline-offset: 2px;
+  }
+`;
 export const Stack = styled.div`
   display: grid;
   gap: 12px;

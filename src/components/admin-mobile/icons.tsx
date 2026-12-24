@@ -108,6 +108,14 @@ const paths: Record<NavIcon, React.ReactNode> = {
       <path d="m9 12 2 2 4-4" />
     </>
   ),
+  grid: (
+    <>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="2" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="2" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="2" />
+      <circle cx="16.75" cy="16.75" r="3.25" />
+    </>
+  ),
   more: (
     <>
       <circle cx="6" cy="12" r="1.5" fill="currentColor" stroke="none" />

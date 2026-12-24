@@ -319,7 +319,7 @@ const BannerWrap = styled.aside`
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(80px + env(safe-area-inset-bottom));
+  bottom: var(--am-above-dock);
   z-index: 950;
   padding: 0 12px;
   pointer-events: none;
@@ -386,7 +386,7 @@ const Name = styled.div`
 
 const Meta = styled.div<{ $tone?: "error" | "ok" | "muted" }>`
   grid-column: 1 / span 2;
-  font-size: 11px;
+  font-size: 12px;
   color: ${({ $tone }) =>
     $tone === "error"
       ? "var(--am-danger-600)"

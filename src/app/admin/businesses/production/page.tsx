@@ -132,19 +132,23 @@ const DesktopNew = styled.div`
 const Fab = styled.button`
   position: fixed;
   right: 16px;
-  bottom: calc(80px + env(safe-area-inset-bottom));
-  width: 56px;
-  height: 56px;
-  border-radius: var(--am-radius-pill);
-  background: var(--am-brand-600);
-  color: var(--am-ink-on-brand);
+  bottom: var(--am-above-dock);
+  width: 60px;
+  height: 60px;
+  border-radius: 22px;
+  background: var(--am-grad-sunrise);
+  color: #0b1f3a;
   border: 0;
-  box-shadow: var(--am-shadow-3);
+  box-shadow: 0 12px 28px rgba(242, 140, 40, 0.38);
+  transition: transform var(--am-dur-base) var(--am-ease-standard);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   z-index: var(--am-z-sticky);
+  &:active {
+    transform: scale(0.94);
+  }
   ${amMedia.lg} {
     display: none;
   }
@@ -276,7 +280,7 @@ const Textarea = styled.textarea`
 
 const FormGrid = styled.div`
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 `;
 

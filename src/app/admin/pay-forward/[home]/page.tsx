@@ -13,7 +13,7 @@ import {
   type Rules,
 } from "@/components/funding/payForward";
 import { toCents, todayISO } from "@/components/funding/shared";
-import { H2, Label, Muted, Page, Row, Stack, Text, Title, day, money } from "@/components/partner/kit";
+import { H2, Label, LinkPills, Muted, Page, Row, Stack, Text, Title, day, money } from "@/components/partner/kit";
 import { ApiClientError, api } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -112,15 +112,15 @@ export default function HomePayForward({ params }: { params: Promise<{ home: str
 
   return (
     <Page>
-      <Muted>
+      <Muted data-am-back>
         <Link href="/admin/pay-forward">← Pay it forward</Link>
       </Muted>
       <Row style={{ justifyContent: "space-between" }}>
         <div>
           <Title>{home.name}</Title>
-          <Muted>
+          <LinkPills>
             <Link href={`/admin/partners/${home.id}`}>Open the home</Link>
-          </Muted>
+          </LinkPills>
         </div>
         {can.prepare && !data.blocked && (
           <Button

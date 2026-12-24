@@ -429,7 +429,7 @@ function MobileOrg() {
                   <strong style={{ fontSize: 12, color: "var(--am-ink-muted)" }}>Accent</strong>
                   <div
                     style={{
-                      display: "inline-flex",
+                      display: "flex",
                       gap: 6,
                       alignItems: "center",
                       fontSize: 14,

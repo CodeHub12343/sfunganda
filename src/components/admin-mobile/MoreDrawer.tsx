@@ -1,172 +1,159 @@
 "use client";
 
 import NextLink from "next/link";
-import styled from "styled-components";
+import styled, { keyframes } from "styled-components";
+import { useEffect, useState } from "react";
+import { Avatar } from "./Avatar";
+import { SearchField } from "./SearchField";
 import { Sheet } from "./Sheet";
 import { Icon } from "./icons";
-import { secondaryGrouped, type NavLink } from "./nav";
+import { amMedia } from "./tokens";
+import { isActive, secondaryGrouped, type NavGroup, type NavLink } from "./nav";
 
 type Props = {
   open: boolean;
   onClose: () => void;
   roles: string[];
   activeHref: string | null;
-  /** Pinned primary items shown at the top of the drawer for one-handed reach. */
-  primary?: NavLink[];
+  primary: NavLink[];
   userName: string;
   userEmail: string;
+  mfaVerified: boolean;
   onSignOut: () => void;
 };
 
-const Pinned = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-  gap: 8px;
-  padding: 4px 0 16px;
-  border-bottom: 1px solid var(--am-border);
-`;
+const TONES: Record<NavGroup, [string, string]> = {
+  primary: ["var(--am-brand-50)", "var(--am-brand-600)"],
+  ops: ["var(--am-accent-50)", "var(--am-accent-ink)"],
+  people: ["var(--am-info-50)", "var(--am-info-600)"],
+  programs: ["var(--am-success-50)", "var(--am-success-600)"],
+  settings: ["var(--am-bg-soft)", "var(--am-ink-muted)"],
+};
 
-const PinnedLink = styled(NextLink)`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 12px 8px;
-  border-radius: var(--am-radius-lg);
-  background: var(--am-bg-soft);
-  color: var(--am-ink);
-  text-decoration: none;
-  font-size: 12px;
-  font-weight: 600;
-  text-align: center;
-  min-height: 72px;
-
-  &[data-active="true"] {
-    background: var(--am-brand-50);
-    color: var(--am-brand-600);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--am-brand-500);
-    outline-offset: 2px;
-  }
+const pop = keyframes`
+  from { opacity: 0; transform: translateY(12px) scale(0.96); }
 `;
 
 const Group = styled.section`
-  padding: 16px 0 8px;
-  & + & {
-    border-top: 1px solid var(--am-border);
-  }
+  padding-top: 20px;
 `;
 
 const GroupTitle = styled.h3`
-  margin: 0 0 4px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--am-ink-subtle);
+  margin: 0 0 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--am-ink-muted);
 `;
 
-const Items = styled.div`
+const Tiles = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+`;
+
+const Tile = styled(NextLink)<{ $bg: string; $fg: string; $i: number }>`
   display: flex;
   flex-direction: column;
-`;
-
-const Item = styled(NextLink)`
-  display: flex;
-  align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  min-height: 48px;
-  padding: 10px 4px;
+  min-height: 96px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 22px;
+  background: ${({ $bg }) => $bg};
   color: var(--am-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
   text-decoration: none;
-  border-radius: var(--am-radius-md);
+  overflow-wrap: anywhere;
+  animation: ${pop} 380ms var(--am-ease-standard) backwards;
+  animation-delay: ${({ $i }) => Math.min($i, 12) * 22}ms;
+  transition: transform var(--am-dur-fast) var(--am-ease-standard);
 
-  &[data-active="true"] {
-    background: var(--am-brand-50);
-    color: var(--am-brand-600);
+  > svg {
+    color: ${({ $fg }) => $fg};
   }
-  &:hover {
-    background: var(--am-bg-soft);
+  &:active {
+    transform: scale(0.96);
+  }
+  &[data-active="true"] {
+    background: #0b1f3a;
+    color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    > svg {
+      color: #f7b733;
+    }
   }
   &:focus-visible {
     outline: 2px solid var(--am-brand-500);
     outline-offset: 2px;
   }
+  ${amMedia.reduceMotion} {
+    animation: none;
+  }
 `;
 
-const ItemLabel = styled.span`
-  flex: 1 1 auto;
-  font-size: 15px;
-  font-weight: 500;
+const None = styled.p`
+  margin: 0;
+  padding: 32px 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--am-ink-muted);
 `;
 
-const Chevron = () => (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-    <path
-      d="m6 4 4 4-4 4"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-const Footer = styled.div`
+const Account = styled.div`
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: 16px 0;
-  border-top: 1px solid var(--am-border);
+  margin-top: 24px;
+  padding: 12px;
+  border-radius: 22px;
+  border: 1px solid var(--am-border-strong);
 `;
 
-const UserBlock = styled.div`
-  display: flex;
-  flex-direction: column;
+const Who = styled.div`
+  flex: 1 1 auto;
   min-width: 0;
-`;
-
-const UserName = styled.div`
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--am-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-`;
-
-const UserEmail = styled.div`
   font-size: 12px;
+  line-height: 17px;
   color: var(--am-ink-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  > * {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  strong {
+    font-size: 15px;
+    line-height: 20px;
+    color: var(--am-ink);
+  }
 `;
 
 const SignOutBtn = styled.button`
   flex-shrink: 0;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 14px;
-  background: transparent;
+  background: var(--am-danger-50);
   color: var(--am-danger-600);
-  border: 1px solid var(--am-border-strong);
-  border-radius: var(--am-radius-pill);
+  border: 0;
+  border-radius: 14px;
   font-family: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  &:hover {
-    background: var(--am-danger-50);
-    border-color: var(--am-danger-600);
-  }
   &:focus-visible {
     outline: 2px solid var(--am-brand-500);
     outline-offset: 2px;
   }
 `;
+
+const roleName = (r: string) => {
+  const s = r.replace(/_/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
 
 export function MoreDrawer({
   open,
@@ -176,52 +163,76 @@ export function MoreDrawer({
   primary,
   userName,
   userEmail,
+  mfaVerified,
   onSignOut,
 }: Props) {
-  const groups = secondaryGrouped(roles);
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    if (!open) setQ("");
+  }, [open]);
+
+  const needle = q.trim().toLowerCase();
+  const path = activeHref ?? "";
+  const all = [
+    { group: "primary" as NavGroup, title: "Everyday", items: primary },
+    ...secondaryGrouped(roles),
+  ];
+  // The most specific match wins, so Production does not also light Businesses.
+  const current = all
+    .flatMap((g) => g.items)
+    .filter((n) => isActive(path, n.href))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const groups = all
+    .map((g) => ({ ...g, items: g.items.filter((n) => n.label.toLowerCase().includes(needle)) }))
+    .filter((g) => g.items.length > 0);
+
+  let i = 0;
   return (
-    <Sheet open={open} onClose={onClose} variant="full" title="Menu">
-      {primary && primary.length > 0 && (
-        <Pinned>
-          {primary.map((p) => (
-            <PinnedLink
-              key={p.href}
-              href={p.href}
-              data-active={p.href === activeHref || undefined}
-              onClick={onClose}
-            >
-              <Icon name={p.icon} size={22} />
-              <span>{p.label}</span>
-            </PinnedLink>
-          ))}
-        </Pinned>
-      )}
+    <Sheet open={open} onClose={onClose} title="Where to?">
+      <SearchField
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onClear={() => setQ("")}
+        placeholder="Find a section"
+        aria-label="Find a section"
+      />
+      <nav aria-label="All sections">
+        {groups.map((g) => (
+          <Group key={g.group}>
+            <GroupTitle>{g.title}</GroupTitle>
+            <Tiles>
+              {g.items.map((n) => (
+                <Tile
+                  key={n.href}
+                  href={n.href}
+                  onClick={onClose}
+                  data-active={n.href === current || undefined}
+                  aria-current={n.href === current ? "page" : undefined}
+                  $bg={TONES[g.group][0]}
+                  $fg={TONES[g.group][1]}
+                  $i={i++}
+                >
+                  <Icon name={n.icon} size={24} />
+                  {/* Lets the one very long word break tidily. */}
+                  {n.label.replace("Accomplishments", "Accomplish\u00adments")}
+                </Tile>
+              ))}
+            </Tiles>
+          </Group>
+        ))}
+        {groups.length === 0 && <None role="status">No section matches “{q.trim()}”.</None>}
+      </nav>
 
-      {groups.map((g) => (
-        <Group key={g.group}>
-          <GroupTitle>{g.title}</GroupTitle>
-          <Items>
-            {g.items.map((n) => (
-              <Item
-                key={n.href}
-                href={n.href}
-                data-active={n.href === activeHref || undefined}
-                onClick={onClose}
-              >
-                <Icon name={n.icon} size={20} />
-                <ItemLabel>{n.label}</ItemLabel>
-                <Chevron />
-              </Item>
-            ))}
-          </Items>
-        </Group>
-      ))}
-
-      <Footer>
-        <UserBlock>
-          <UserName>{userName}</UserName>
-          <UserEmail>{userEmail}</UserEmail>
-        </UserBlock>
+      <Account>
+        <Avatar name={userName} size="md" />
+        <Who>
+          <strong>{userName}</strong>
+          <span>{userEmail}</span>
+          <span>
+            {roles.map(roleName).join(", ") || "No role"} · two-step sign-in{" "}
+            {mfaVerified ? "on" : "off"}
+          </span>
+        </Who>
         <SignOutBtn
           type="button"
           onClick={() => {
@@ -231,7 +242,7 @@ export function MoreDrawer({
         >
           Sign out
         </SignOutBtn>
-      </Footer>
+      </Account>
     </Sheet>
   );
 }

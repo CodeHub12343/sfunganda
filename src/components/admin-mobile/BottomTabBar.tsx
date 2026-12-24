@@ -2,103 +2,123 @@
 
 import NextLink from "next/link";
 import styled from "styled-components";
+import { MotionConfig, motion } from "framer-motion";
 import { Icon } from "./icons";
 import type { NavLink } from "./nav";
 
+/** The floating dock: the only way around the admin area on phones. */
 type Props = {
   tabs: NavLink[];
   activeHref: string | null;
   onMoreClick: () => void;
   moreActive: boolean;
+  menuOpen: boolean;
 };
 
-const Bar = styled.nav`
+const Dock = styled(motion.nav)`
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 12px;
+  right: 12px;
+  bottom: var(--am-dock-gap);
   z-index: var(--am-z-sticky);
+  max-width: 440px;
+  height: var(--am-dock-height);
+  margin: 0 auto;
+  padding: 6px;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  background: var(--am-surface);
-  border-top: 1px solid var(--am-border);
-  padding-bottom: env(safe-area-inset-bottom);
+  gap: 2px;
+  border-radius: 26px;
+  background: #0b1f3a;
+  box-shadow:
+    0 18px 40px rgba(7, 17, 29, 0.34),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.09);
 `;
 
-const linkStyles = `
+const itemStyles = `
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 8px 4px;
-  min-height: 56px;
-  color: var(--am-ink-muted);
-  text-decoration: none;
-  background: transparent;
+  min-width: 0;
   border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: #c3cfe0;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  position: relative;
+  line-height: 14px;
+  text-decoration: none;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--am-dur-base) var(--am-ease-standard);
 
-  &[data-active="true"] {
-    color: var(--am-brand-600);
+  > svg, > span:last-child {
+    position: relative;
+    transition: transform var(--am-dur-base) var(--am-ease-standard);
   }
-  &[data-active="true"]::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 20%;
-    right: 20%;
-    height: 2px;
-    background: var(--am-brand-600);
-    border-radius: 0 0 2px 2px;
-  }
-  &:focus-visible {
-    outline: 2px solid var(--am-brand-500);
-    outline-offset: -2px;
-  }
+  &[data-active="true"] { color: #0b1f3a; font-weight: 700; }
+  &:active > svg { transform: scale(0.86); }
+  &:focus-visible { outline: 2px solid #f7b733; outline-offset: 2px; }
 `;
 
 const TabLink = styled(NextLink)`
-  ${linkStyles}
+  ${itemStyles}
 `;
-
 const TabBtn = styled.button`
-  ${linkStyles}
+  ${itemStyles}
 `;
 
-const Label = styled.span`
-  line-height: 14px;
+const Glow = styled(motion.span)`
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  background: var(--am-grad-sunrise);
 `;
 
-export function BottomTabBar({ tabs, activeHref, onMoreClick, moreActive }: Props) {
+const glow = (
+  <Glow
+    layoutId="am-dock-glow"
+    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+    aria-hidden="true"
+  />
+);
+
+export function BottomTabBar({ tabs, activeHref, onMoreClick, moreActive, menuOpen }: Props) {
   return (
-    <Bar aria-label="Primary">
-      {tabs.map((t) => (
-        <TabLink
-          key={t.href}
-          href={t.href}
-          data-active={t.href === activeHref || undefined}
-          aria-current={t.href === activeHref ? "page" : undefined}
+    <MotionConfig reducedMotion="user">
+      <Dock aria-label="Admin" layoutRoot>
+        {tabs.map((t) => {
+          const on = t.href === activeHref;
+          return (
+            <TabLink
+              key={t.href}
+              href={t.href}
+              data-active={on || undefined}
+              aria-current={on ? "page" : undefined}
+            >
+              {on && glow}
+              <Icon name={t.icon} size={22} />
+              <span>{t.label}</span>
+            </TabLink>
+          );
+        })}
+        <TabBtn
+          type="button"
+          onClick={onMoreClick}
+          data-active={moreActive || undefined}
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
         >
-          <Icon name={t.icon} size={22} />
-          <Label>{t.label}</Label>
-        </TabLink>
-      ))}
-      <TabBtn
-        type="button"
-        onClick={onMoreClick}
-        data-active={moreActive || undefined}
-        aria-haspopup="dialog"
-        aria-expanded={moreActive}
-      >
-        <Icon name="more" size={22} />
-        <Label>More</Label>
-      </TabBtn>
-    </Bar>
+          {moreActive && glow}
+          <Icon name="grid" size={22} />
+          <span>Menu</span>
+        </TabBtn>
+      </Dock>
+    </MotionConfig>
   );
 }

@@ -116,7 +116,7 @@ const ToggleGroup = styled.div`
 
 const ToggleBtn = styled.button<{ $active: boolean }>`
   min-width: 36px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 8px;
   border: 0;
   background: ${({ $active }) => ($active ? "var(--am-surface)" : "transparent")};
@@ -196,7 +196,7 @@ const Overlay = styled.div`
   right: 0;
   bottom: 0;
   padding: 6px 8px;
-  font-size: 11px;
+  font-size: 12px;
   color: #fff;
   background: linear-gradient(to top, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0));
   text-align: left;
@@ -262,14 +262,15 @@ const SmallThumbImg = styled.img`
 const Fab = styled.button`
   position: fixed;
   right: 16px;
-  bottom: calc(80px + env(safe-area-inset-bottom));
-  width: 56px;
-  height: 56px;
-  border-radius: var(--am-radius-pill);
-  background: var(--am-brand-600);
-  color: var(--am-ink-on-brand);
+  bottom: var(--am-above-dock);
+  width: 60px;
+  height: 60px;
+  border-radius: 22px;
+  background: var(--am-grad-sunrise);
+  color: #0b1f3a;
   border: 0;
-  box-shadow: var(--am-shadow-3);
+  box-shadow: 0 12px 28px rgba(242, 140, 40, 0.38);
+  transition: transform var(--am-dur-base) var(--am-ease-standard);
   cursor: pointer;
   display: inline-flex;
   align-items: center;

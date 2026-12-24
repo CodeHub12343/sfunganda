@@ -2,6 +2,7 @@
 
 import styled from "styled-components";
 import { forwardRef } from "react";
+import { amMedia } from "./tokens";
 
 type Props = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "ref"> & {
   active?: boolean;
@@ -27,6 +28,18 @@ const Root = styled.button<{ $active: boolean }>`
     ${({ $active }) => ($active ? "var(--am-brand-600)" : "var(--am-border-strong)")};
   transition: all var(--am-dur-fast) var(--am-ease-standard);
 
+  ${amMedia.belowLg} {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+    border-color: ${({ $active }) => ($active ? "#0b1f3a" : "var(--am-border)")};
+    background: ${({ $active }) => ($active ? "#0b1f3a" : "var(--am-surface)")};
+    color: ${({ $active }) => ($active ? "#fff" : "var(--am-ink)")};
+    &:active {
+      transform: scale(0.95);
+    }
+  }
+
   &:hover:not(:disabled) {
     background: ${({ $active }) => ($active ? "var(--am-brand-500)" : "var(--am-bg-soft)")};
   }
@@ -48,7 +61,7 @@ const Count = styled.span<{ $active: boolean }>`
   height: 18px;
   padding: 0 5px;
   border-radius: var(--am-radius-pill);
-  font-size: 11px;
+  font-size: 12px;
   background: ${({ $active }) => ($active ? "rgba(255,255,255,0.25)" : "var(--am-bg-soft)")};
   color: inherit;
 `;

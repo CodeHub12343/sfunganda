@@ -34,14 +34,20 @@ const TopRow = styled.div`
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  > :first-child {
+    flex: 1 1 260px;
+  }
+  > a {
+    display: inline-flex;
+  }
 `;
 
 const Grid = styled.div`
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  ${amMedia.md} { grid-template-columns: 1fr 1fr; }
-  ${amMedia.lg} { grid-template-columns: 1fr 1fr 1fr; }
+  ${amMedia.md} { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  ${amMedia.lg} { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
 `;
 
 const SupplierCard = styled(Card)`
@@ -129,7 +135,7 @@ const Select = styled.select`
 
 const FormGrid = styled.div`
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 `;
 
