@@ -14,6 +14,7 @@ import {
   Icon,
   Skeleton,
   amMedia,
+  visibleNav,
   type NavIcon,
 } from "@/components/admin-mobile";
 
@@ -85,6 +86,13 @@ const Sky = styled.svg`
   pointer-events: none;
 `;
 
+/** Keeps the sun round on wide screens, where the hills stretch. */
+const Arc = styled(Sky)`
+  left: auto;
+  right: 0;
+  max-width: 390px;
+`;
+
 const Waiting = styled.div`
   position: absolute;
   left: 22px;
@@ -119,7 +127,7 @@ function Horizon({ hour }: { hour: number | null }) {
   const y = 108 - Math.sin(t * Math.PI) * 44;
   return (
     <MotionConfig reducedMotion="user">
-      <Sky viewBox="0 0 390 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <Arc viewBox="0 0 390 170" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
         <path
           d="M60 108Q195 20 330 108"
           fill="none"
@@ -140,6 +148,8 @@ function Horizon({ hour }: { hour: number | null }) {
             <circle r="16" fill={day ? "#f7b733" : "#eaf1fb"} />
           </motion.g>
         )}
+      </Arc>
+      <Sky viewBox="0 0 390 170" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 112C70 72 130 88 200 102s130 8 190-16v84H0z" fill="#2f7a3a" />
         <path d="M0 128c90-30 160-10 230-6s110-8 160-22v70H0z" fill="#1e5d35" />
       </Sky>
@@ -568,7 +578,7 @@ function MobileOverview({ userName, roles }: Props) {
         <Horizon hour={now ? now.getHours() + now.getMinutes() / 60 : null} />
         <Waiting role="status">
           {tasks.length === 0 ? (
-            "Open the menu to choose a section"
+            "Choose where to start"
           ) : loading ? (
             "Checking what needs you…"
           ) : total > 0 ? (
@@ -632,6 +642,26 @@ function MobileOverview({ userName, roles }: Props) {
                 </span>
               </Task>
             ))}
+          </Tasks>
+        </Section>
+      )}
+
+      {tasks.length === 0 && (
+        <Section aria-label="Your sections">
+          <SectionHead>
+            <h2>Your sections</h2>
+          </SectionHead>
+          <Tasks>
+            {visibleNav(roles)
+              .filter((n) => n.href !== "/admin")
+              .map((n) => (
+                <Task key={n.href} href={n.href} $on={false}>
+                  <i aria-hidden="true">
+                    <Icon name={n.icon} size={22} />
+                  </i>
+                  <span>{n.label}</span>
+                </Task>
+              ))}
           </Tasks>
         </Section>
       )}
