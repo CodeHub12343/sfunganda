@@ -1,247 +1,260 @@
 "use client";
 
 import { useState } from "react";
-import styled from "styled-components";
 import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  SearchField,
-  Sheet,
-  amMedia,
-  useAdminToast,
+  Badge, Banner, Button, Card, EmptyState, SearchField, Sheet, Skeleton, useAdminToast,
 } from "@/components/admin-mobile";
+import {
+  FULFILMENT_LABEL, Fields, OWNERSHIP_LABEL, SUPPLIER_LABEL, errorText, useShop,
+  type Fulfilment, type Overview, type Supplier,
+} from "@/components/marketplace/admin";
+import { Items, Label, Muted, Page, Row, Stack, Text, Title } from "@/components/partner/kit";
+import { ApiClientError, api } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
-const Page = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-`;
+type Form = Omit<Supplier, "id" | "status" | "status_reason" | "products">;
+const EMPTY: Form = {
+  name: "", ownership: "local", contact_person: "", email: "", phone: "", country: "", address: "", website: "",
+  product_types: "", fulfilment: "manual", return_policy: "", shipping_terms: "", payment_terms: "", notes: "",
+};
+const toForm = (s: Supplier): Form => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, s[k as keyof Form]])) as Form;
 
-const Title = styled.h1`
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--am-ink);
-`;
+const LINES: { key: keyof Form; label: string; type?: string; max: number; hint?: string }[] = [
+  { key: "contact_person", label: "Contact person", max: 120 },
+  { key: "email", label: "Email", type: "email", max: 254 },
+  { key: "phone", label: "Phone", type: "tel", max: 40 },
+  { key: "country", label: "Country", max: 80 },
+  { key: "address", label: "Business address", max: 300 },
+  { key: "website", label: "Website", type: "url", max: 300, hint: "Starts with https://" },
+  { key: "product_types", label: "What they supply", max: 300 },
+];
+const NOTES: { key: keyof Form; label: string }[] = [
+  { key: "shipping_terms", label: "Shipping arrangement" },
+  { key: "payment_terms", label: "How and when they are paid" },
+  { key: "return_policy", label: "Their return policy" },
+  { key: "notes", label: "Private notes" },
+];
 
-const TopRow = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  > :first-child {
-    flex: 1 1 260px;
-  }
-  > a {
-    display: inline-flex;
-  }
-`;
-
-const Grid = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  ${amMedia.md} { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  ${amMedia.lg} { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
-`;
-
-const SupplierCard = styled(Card)`
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-`;
-
-const CardHead = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-`;
-
-const SupplierIcon = styled.div<{ $bg: string }>`
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: ${({ $bg }) => $bg};
-  display: grid;
-  place-items: center;
-  font-size: 1.3rem;
-  flex-shrink: 0;
-`;
-
-const SupplierName = styled.div`
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--am-ink);
-`;
-
-const SupplierMeta = styled.div`
-  font-size: 12px;
-  color: var(--am-ink-muted);
-  margin-top: 2px;
-`;
-
-const KPIRow = styled.div`
-  display: flex;
-  gap: 16px;
-  font-size: 12px;
-  color: var(--am-ink-muted);
-`;
-
-const KPIVal = styled.span`
-  font-weight: 700;
-  color: var(--am-ink);
-`;
-
-const Field = styled.label`
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--am-ink-muted);
-`;
-
-const Input = styled.input`
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: var(--am-radius-md);
-  background: var(--am-surface);
-  color: var(--am-ink);
-  border: 1px solid var(--am-border-strong);
-  font-family: inherit;
-  font-size: 15px;
-  &:focus {
-    outline: 2px solid var(--am-brand-500);
-    outline-offset: 2px;
-  }
-`;
-
-const Select = styled.select`
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: var(--am-radius-md);
-  background: var(--am-surface);
-  color: var(--am-ink);
-  border: 1px solid var(--am-border-strong);
-  font-family: inherit;
-  font-size: 15px;
-`;
-
-const FormGrid = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-`;
-
-function statusTone(s: string): "success" | "warning" | "neutral" | "danger" {
-  if (s === "active") return "success";
-  if (s === "pending") return "warning";
-  if (s === "suspended") return "danger";
-  return "neutral";
-}
-
-const SUPPLIERS: { id: string; name: string; contact: string; country: string; type: string; products: number; orders: number; status: string; icon: string; bg: string }[] = [];
-
-export default function AdminSuppliers() {
+export default function SuppliersPage() {
   const toast = useAdminToast();
+  const { data, error, reload } = useShop<Supplier[]>("/suppliers");
+  const rights = useShop<Overview>("").data;
   const [query, setQuery] = useState("");
-  const [addOpen, setAddOpen] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [form, setForm] = useState<{ id: string | null; values: Form } | null>(null);
+  const [bad, setBad] = useState<Record<string, string>>({});
+  const [refusing, setRefusing] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const filtered = SUPPLIERS.filter((s) => {
-    if (!query) return true;
-    const q = query.toLowerCase();
-    return s.name.toLowerCase().includes(q) || s.contact.toLowerCase().includes(q);
-  });
+  const open = data?.find((s) => s.id === openId) ?? null;
+  const q = query.trim().toLowerCase();
+  const shown = data?.filter((s) => [s.name, s.contact_person, s.country, s.product_types].some((v) => v.toLowerCase().includes(q)));
+  const start = (id: string | null, values: Form) => {
+    setBad({});
+    setForm({ id, values });
+  };
+  const show = (id: string | null) => {
+    setOpenId(id);
+    setRefusing(false);
+    setReason("");
+  };
+
+  async function save() {
+    setBusy(true);
+    try {
+      const saved = await api<Supplier>(`/admin/marketplace/suppliers${form!.id ? `/${form!.id}` : ""}`, {
+        method: form!.id ? "PUT" : "POST",
+        json: form!.values,
+      });
+      toast.push({ message: "Supplier saved", tone: "success" });
+      setForm(null);
+      show(saved.id);
+      reload();
+    } catch (e) {
+      setBad(e instanceof ApiClientError ? (e.fields ?? {}) : {});
+      toast.push({ message: errorText(e), tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function decide(status: "approved" | "rejected" | "suspended") {
+    setBusy(true);
+    try {
+      await api(`/admin/marketplace/suppliers/${open!.id}/status`, { json: { status, reason } });
+      toast.push({ message: `Supplier ${SUPPLIER_LABEL[status].label.toLowerCase()}`, tone: "success" });
+      show(open!.id);
+      reload();
+    } catch (e) {
+      toast.push({ message: errorText(e), tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => f && { ...f, values: { ...f.values, [key]: value } });
+  const problem = (key: string) => bad[key] && <em role="alert">{bad[key]}</em>;
 
   return (
     <Page>
-      <Title>Suppliers</Title>
-
-      <TopRow>
-        <SearchField
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onClear={() => setQuery("")}
-          placeholder="Search suppliers..."
-        />
-        <Button onClick={() => setAddOpen(true)}>+ Add Supplier</Button>
-      </TopRow>
-
-      {filtered.length === 0 ? (
-        <Card padding="none">
+      <Row style={{ justifyContent: "space-between" }}>
+        <Title>Suppliers</Title>
+        {rights?.can_manage && data && data.length > 0 && <Button onClick={() => start(null, EMPTY)}>Add supplier</Button>}
+      </Row>
+      {error && (
+        <Banner tone="danger" title="Suppliers could not be loaded" action={<Button size="sm" onClick={reload}>Try again</Button>}>
+          {error}
+        </Banner>
+      )}
+      {!data && !error && <Skeleton height={220} />}
+      {data?.length === 0 && (
+        <Card>
           <EmptyState
-            title="No suppliers found"
-            description="Add your first supplier to start listing their products."
-            action={<Button onClick={() => setAddOpen(true)}>+ Add Supplier</Button>}
+            title="No suppliers yet"
+            description="Add the farmers, makers and businesses whose products you will sell. Your own products do not need one."
+            action={rights?.can_manage && <Button onClick={() => start(null, EMPTY)}>Add supplier</Button>}
           />
         </Card>
-      ) : (
-        <Grid>
-          {filtered.map((s) => (
-            <SupplierCard key={s.id} variant="default" interactive>
-              <CardHead>
-                <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <SupplierIcon $bg={s.bg}>{s.icon}</SupplierIcon>
-                  <div>
-                    <SupplierName>{s.name}</SupplierName>
-                    <SupplierMeta>{s.contact} · {s.country}</SupplierMeta>
-                  </div>
-                </div>
-                <Badge tone={statusTone(s.status)}>{s.status}</Badge>
-              </CardHead>
-              <KPIRow>
-                <span>Products <KPIVal>{s.products}</KPIVal></span>
-                <span>Orders <KPIVal>{s.orders}</KPIVal></span>
-                <span>Type <KPIVal>{s.type}</KPIVal></span>
-              </KPIRow>
-            </SupplierCard>
-          ))}
-        </Grid>
+      )}
+      {data && data.length > 0 && (
+        <>
+          <SearchField value={query} onChange={(e) => setQuery(e.target.value)} onClear={() => setQuery("")} placeholder="Search suppliers" />
+          <Card>
+            {shown!.length === 0 ? (
+              <Muted>No supplier matches “{query}”.</Muted>
+            ) : (
+              <Items>
+                {shown!.map((s) => (
+                  <li key={s.id}>
+                    <div>
+                      <strong>{s.name}</strong>
+                      <small>
+                        {OWNERSHIP_LABEL[s.ownership]} · {s.country} · {s.products === 1 ? "1 product" : `${s.products} products`}
+                      </small>
+                    </div>
+                    <Row>
+                      <Badge tone={SUPPLIER_LABEL[s.status].tone}>{SUPPLIER_LABEL[s.status].label}</Badge>
+                      <Button variant="secondary" aria-label={`Open ${s.name}`} onClick={() => show(s.id)}>Open</Button>
+                    </Row>
+                  </li>
+                ))}
+              </Items>
+            )}
+          </Card>
+        </>
       )}
 
+      <Sheet open={open !== null && form === null} onClose={() => show(null)} title={open?.name}>
+        {open && (
+          <Stack>
+            <Row>
+              <Badge tone={SUPPLIER_LABEL[open.status].tone}>{SUPPLIER_LABEL[open.status].label}</Badge>
+              <Badge>{OWNERSHIP_LABEL[open.ownership]}</Badge>
+            </Row>
+            {open.status_reason && <Muted>Reason: {open.status_reason}</Muted>}
+            <Items>
+              {[...LINES, ...NOTES].map(({ key, label }) =>
+                open[key] ? (
+                  <li key={key}>
+                    <div>
+                      <small>{label}</small>
+                      <Text style={{ margin: 0 }}>{open[key]}</Text>
+                    </div>
+                  </li>
+                ) : null
+              )}
+              <li>
+                <div>
+                  <small>How they get orders</small>
+                  <Text style={{ margin: 0 }}>{FULFILMENT_LABEL[open.fulfilment]}</Text>
+                  {open.fulfilment === "api" && <small>Not connected yet. Until it is, orders have to be sent by hand.</small>}
+                </div>
+              </li>
+            </Items>
+            {refusing ? (
+              <>
+                <Label>
+                  Reason
+                  <small>Only staff can see this.</small>
+                  <textarea maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+                </Label>
+                <Row>
+                  <Button variant="danger" disabled={busy || !reason.trim()} onClick={() => void decide(open.status === "approved" ? "suspended" : "rejected")}>
+                    {open.status === "approved" ? "Suspend supplier" : "Decline supplier"}
+                  </Button>
+                  <Button variant="secondary" onClick={() => setRefusing(false)}>Go back</Button>
+                </Row>
+                {open.status === "approved" && <Muted>Their products leave the shop at once.</Muted>}
+              </>
+            ) : (
+              <Row>
+                {rights?.can_approve && open.status !== "approved" && (
+                  <Button disabled={busy} onClick={() => void decide("approved")}>Approve supplier</Button>
+                )}
+                {rights?.can_manage && <Button variant="secondary" onClick={() => start(open.id, toForm(open))}>Edit details</Button>}
+                {rights?.can_approve && (open.status === "approved" || open.status === "pending") && (
+                  <Button variant="ghost" onClick={() => setRefusing(true)}>{open.status === "approved" ? "Suspend" : "Decline"}</Button>
+                )}
+              </Row>
+            )}
+            {!rights?.can_approve && open.status === "pending" && <Muted>A founder or director has to approve this supplier.</Muted>}
+          </Stack>
+        )}
+      </Sheet>
+
       <Sheet
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        title="Add Supplier"
-        description="Register a new supplier for the marketplace."
+        open={form !== null}
+        onClose={() => setForm(null)}
+        dismissible={false}
+        title={form?.id ? "Edit supplier" : "Add supplier"}
         footer={
-          <>
-            <Button variant="secondary" fullWidth onClick={() => setAddOpen(false)}>Cancel</Button>
-            <Button fullWidth onClick={() => { setAddOpen(false); toast.push({ tone: "success", message: "Supplier added" }); }}>
-              Add Supplier
+          <Row>
+            <Button disabled={busy || !form?.values.name.trim() || !form.values.country.trim()} onClick={() => void save()}>
+              {busy ? "Saving…" : "Save supplier"}
             </Button>
-          </>
+            <Button variant="secondary" onClick={() => setForm(null)}>Cancel</Button>
+          </Row>
         }
       >
-        <FormGrid>
-          <Field><span>Business Name</span><Input placeholder="e.g. Lira Women's Cooperative" autoFocus /></Field>
-          <Field><span>Contact Person</span><Input placeholder="Full name" /></Field>
-          <Field><span>Email</span><Input type="email" placeholder="supplier@example.com" /></Field>
-          <Field><span>Phone</span><Input type="tel" placeholder="+256..." /></Field>
-          <Field><span>Country</span><Input placeholder="Uganda" /></Field>
-          <Field>
-            <span>Supplier Type</span>
-            <Select defaultValue="local">
-              <option value="foundation">Foundation</option>
-              <option value="local">Local Supplier</option>
-              <option value="dropship">Dropship (Third Party)</option>
-            </Select>
-          </Field>
-          <Field>
-            <span>Fulfillment Method</span>
-            <Select defaultValue="manual">
-              <option value="api">API Integration</option>
-              <option value="email">Email Orders</option>
-              <option value="manual">Manual</option>
-            </Select>
-          </Field>
-        </FormGrid>
+        {form && (
+          <Stack>
+            <Label>
+              Business name
+              <input maxLength={120} value={form.values.name} onChange={(e) => set("name", e.target.value)} aria-invalid={Boolean(bad.name)} />
+              {problem("name")}
+            </Label>
+            <Fields>
+              <Label>
+                Type of supplier
+                <select value={form.values.ownership} onChange={(e) => set("ownership", e.target.value as Form["ownership"])}>
+                  <option value="local">Local supplier in Uganda</option>
+                  <option value="dropship">Dropshipping supplier</option>
+                </select>
+              </Label>
+              <Label>
+                How they get orders
+                <select value={form.values.fulfilment} onChange={(e) => set("fulfilment", e.target.value as Fulfilment)}>
+                  {Object.entries(FULFILMENT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </Label>
+              {LINES.map((l) => (
+                <Label key={l.key}>
+                  {l.label}
+                  {l.hint && <small>{l.hint}</small>}
+                  <input type={l.type ?? "text"} maxLength={l.max} value={form.values[l.key]}
+                    onChange={(e) => set(l.key, e.target.value)} aria-invalid={Boolean(bad[l.key])} />
+                  {problem(l.key)}
+                </Label>
+              ))}
+            </Fields>
+            {NOTES.map((n) => (
+              <Label key={n.key}>
+                {n.label}
+                <textarea maxLength={2000} value={form.values[n.key]} onChange={(e) => set(n.key, e.target.value)} />
+              </Label>
+            ))}
+          </Stack>
+        )}
       </Sheet>
     </Page>
   );

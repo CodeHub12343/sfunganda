@@ -34,6 +34,9 @@ export async function toPhoto(
   canvas.height = Math.round(h * scale);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("This browser cannot process photos.");
+  // JPEG has no see-through areas; without this they would turn black.
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(source, (sw - w) / 2, (sh - h) / 2, w, h, 0, 0, canvas.width, canvas.height);
 
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", size.quality));

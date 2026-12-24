@@ -139,3 +139,11 @@ export type {
   AssistanceRequestDoc,
   PartnerAchievementDoc,
 } from "./Partner.js";
+export { MarketCategory, MarketSupplier, MarketProduct } from "./Marketplace.js";
+export type {
+  MarketCategoryDoc,
+  MarketSupplierDoc,
+  MarketProductDoc,
+  MarketImage,
+  MarketVariant,
+} from "./Marketplace.js";

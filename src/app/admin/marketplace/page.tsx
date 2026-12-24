@@ -1,187 +1,129 @@
 "use client";
 
-import styled from "styled-components";
 import NextLink from "next/link";
-import {
-  Card,
-  Icon,
-  amMedia,
-  type NavIcon,
-} from "@/components/admin-mobile";
+import styled from "styled-components";
+import { Banner, Button, Card, Icon, Skeleton, amMedia, type NavIcon } from "@/components/admin-mobile";
+import { LinkButton, useShop, type Overview } from "@/components/marketplace/admin";
+import { H2, Items, Muted, Page, Title } from "@/components/partner/kit";
 
 export const dynamic = "force-dynamic";
 
-const Page = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-`;
-
-const Title = styled.h1`
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--am-ink);
-`;
-
-const Sub = styled.p`
-  margin: 6px 0 0;
-  font-size: 14px;
-  color: var(--am-ink-muted);
-`;
-
-const StatGrid = styled.div`
+const Tiles = styled.div`
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  ${amMedia.md} {
-    grid-template-columns: repeat(4, 1fr);
-  }
-`;
-
-const StatCard = styled(Card)`
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 16px;
-`;
-
-const StatLabel = styled.span`
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--am-ink-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-`;
-
-const StatValue = styled.span`
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--am-ink);
-  font-variant-numeric: tabular-nums;
-`;
-
-const QuickLinks = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  ${amMedia.md} {
-    grid-template-columns: repeat(2, 1fr);
-  }
   ${amMedia.lg} {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 `;
-
-const QuickCard = styled(NextLink)`
-  text-decoration: none;
-  color: inherit;
-`;
-
-const QuickInner = styled(Card)`
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  transition: box-shadow 0.2s, border-color 0.2s;
-  &:hover {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-    border-color: var(--am-brand-500);
-  }
-`;
-
-const QuickIcon = styled.div`
-  width: 48px;
-  height: 48px;
-  border-radius: 16px;
-  background: var(--am-accent-50);
-  color: var(--am-accent-ink);
+const Tile = styled(NextLink)`
   display: grid;
-  place-items: center;
-  font-size: 1.3rem;
-  flex-shrink: 0;
-`;
-
-const QuickBody = styled.div`
-  flex: 1;
-  min-width: 0;
-`;
-
-const QuickTitle = styled.div`
-  font-size: 15px;
-  font-weight: 600;
+  gap: 10px;
+  align-content: start;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--am-surface);
+  border: 1px solid var(--am-border);
   color: var(--am-ink);
+  text-decoration: none;
+  transition: transform 0.15s ease;
+  &:active {
+    transform: scale(0.98);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--am-brand-500);
+    outline-offset: 2px;
+  }
+  > span {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: var(--am-accent-50);
+    color: var(--am-accent-ink);
+  }
+  strong {
+    font-size: 16px;
+  }
+  small {
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--am-ink-muted);
+  }
 `;
 
-const QuickDesc = styled.div`
-  font-size: 12px;
-  color: var(--am-ink-muted);
-  margin-top: 2px;
-`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-const SectionTitle = styled.h2`
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--am-ink);
-`;
+export default function MarketplaceOverview() {
+  const { data, error, reload } = useShop<Overview>("");
+  if (!data) {
+    return (
+      <Page>
+        <Title>Marketplace</Title>
+        {error ? (
+          <Banner tone="danger" title="The shop could not be loaded" action={<Button size="sm" onClick={reload}>Try again</Button>}>
+            {error}
+          </Banner>
+        ) : (
+          <Skeleton height={220} />
+        )}
+      </Page>
+    );
+  }
 
+  const products = Object.entries(data.products).reduce((n, [k, v]) => (k === "archived" ? n : n + v), 0);
+  const suppliers = Object.values(data.suppliers).reduce((n, v) => n + v, 0);
+  const tiles: { href: string; icon: NavIcon; title: string; text: string }[] = [
+    { href: "/admin/marketplace/products", icon: "shopping-bag", title: "Products", text: `${data.in_shop} in the shop, ${products} in total` },
+    { href: "/admin/marketplace/categories", icon: "grid", title: "Categories", text: plural(data.categories, "category", "categories") },
+    { href: "/admin/marketplace/suppliers", icon: "users", title: "Suppliers", text: plural(suppliers, "supplier") },
+    { href: "/admin/marketplace/orders", icon: "clipboard", title: "Orders", text: "Not open yet" },
+  ];
+  const todo = [
+    data.categories === 0 && { text: "Add categories, so products have a place", href: "/admin/marketplace/categories" },
+    data.suppliers.pending && { text: `${plural(data.suppliers.pending, "supplier")} waiting for approval`, href: "/admin/marketplace/suppliers" },
+    data.products.submitted && { text: `${plural(data.products.submitted, "product")} waiting for approval`, href: "/admin/marketplace/products?status=submitted" },
+    data.products.changes && { text: `${plural(data.products.changes, "product")} needing a change`, href: "/admin/marketplace/products?status=changes" },
+    data.out_of_stock > 0 && { text: `${plural(data.out_of_stock, "approved product")} out of stock`, href: "/admin/marketplace/products?status=approved" },
+    products === 0 && data.categories > 0 && { text: "Add your first product", href: "/admin/marketplace/products/new" },
+  ].filter((x): x is { text: string; href: string } => Boolean(x));
 
-const STATS = [
-  { label: "Total Sales", value: "$0.00", trend: null },
-  { label: "Orders", value: "0", trend: null },
-  { label: "Products", value: "0", trend: null },
-  { label: "Suppliers", value: "0", trend: null },
-];
-
-const LINKS: { href: string; icon: NavIcon; title: string; desc: string }[] = [
-  { href: "/admin/marketplace/products", icon: "shopping-bag", title: "Products", desc: "See and manage what is listed" },
-  { href: "/admin/marketplace/orders", icon: "clipboard", title: "Orders", desc: "Follow customer orders" },
-  { href: "/admin/marketplace/suppliers", icon: "users", title: "Suppliers", desc: "The businesses you work with" },
-  { href: "/admin/finance", icon: "wallet", title: "Finance", desc: "Money in and out" },
-];
-
-const EmptyOrders = styled.div`
-  text-align: center;
-  padding: 24px 16px;
-  color: var(--am-ink-muted);
-  font-size: 14px;
-`;
-
-export default function AdminMarketplaceDashboard() {
   return (
     <Page>
-      <div>
-        <Title>Marketplace</Title>
-        <Sub>Manage products, orders, suppliers, and marketplace performance.</Sub>
-      </div>
-
-      <StatGrid>
-        {STATS.map((s) => (
-          <StatCard key={s.label}>
-            <StatLabel>{s.label}</StatLabel>
-            <StatValue>{s.value}</StatValue>
-          </StatCard>
+      <Title>Marketplace</Title>
+      {!data.photos_ready && (
+        <Banner tone="warning" title="Photos cannot be added yet">
+          File storage is not set up on the server. Products need a photo before they can go in the shop.
+        </Banner>
+      )}
+      <Tiles>
+        {tiles.map((t) => (
+          <Tile key={t.href} href={t.href}>
+            <span><Icon name={t.icon} size={22} /></span>
+            <strong>{t.title}</strong>
+            <small>{t.text}</small>
+          </Tile>
         ))}
-      </StatGrid>
-
-      <QuickLinks>
-        {LINKS.map((l) => (
-          <QuickCard key={l.href} href={l.href}>
-            <QuickInner>
-              <QuickIcon><Icon name={l.icon} size={24} /></QuickIcon>
-              <QuickBody>
-                <QuickTitle>{l.title}</QuickTitle>
-                <QuickDesc>{l.desc}</QuickDesc>
-              </QuickBody>
-            </QuickInner>
-          </QuickCard>
-        ))}
-      </QuickLinks>
-
+      </Tiles>
       <Card>
-        <SectionTitle>Recent Orders</SectionTitle>
-        <EmptyOrders>No orders yet. Orders will appear here when customers make purchases.</EmptyOrders>
+        <H2>To do</H2>
+        {todo.length === 0 ? (
+          <Muted>Nothing is waiting for you.</Muted>
+        ) : (
+          <Items>
+            {todo.map((t) => (
+              <li key={t.text}>
+                <div>{t.text}</div>
+                <LinkButton $quiet href={t.href} aria-label={`Open: ${t.text}`}>Open</LinkButton>
+              </li>
+            ))}
+          </Items>
+        )}
       </Card>
+      <Banner tone="info" title="Customers cannot buy yet">
+        Approved products appear in the shop, but online ordering and payment are not open.
+      </Banner>
     </Page>
   );
 }

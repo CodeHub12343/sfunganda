@@ -141,6 +141,10 @@ export type Action =
   | "funding.read"
   | "funding.prepare"
   | "funding.approve"
+  // The shop
+  | "marketplace.read"
+  | "marketplace.manage"
+  | "marketplace.approve"
   // Self
   | "self.read"
   | "self.update";
@@ -202,6 +206,9 @@ export function can(actor: Actor, action: Action, resource: Resource = { kind: "
       "funding.read",
       "funding.prepare",
       "funding.approve",
+      "marketplace.read",
+      "marketplace.manage",
+      "marketplace.approve",
       "users.read",
       "users.invite",
       "users.assign_role",
@@ -473,6 +480,15 @@ export function can(actor: Actor, action: Action, resource: Resource = { kind: "
     case "funding.prepare":
       return hasRole(actor, "founder", "director", "finance_manager");
     case "funding.approve":
+      return hasRole(actor, "founder", "director");
+
+    // The shop. Managers prepare products and keep stock right; only a
+    // founder or director decides what is offered and which suppliers are used.
+    case "marketplace.read":
+      return hasRole(actor, "founder", "director", "project_manager", "finance_manager");
+    case "marketplace.manage":
+      return hasRole(actor, "founder", "director", "project_manager");
+    case "marketplace.approve":
       return hasRole(actor, "founder", "director");
 
     // Phase 13 — org settings and inter-org money moves. Only the

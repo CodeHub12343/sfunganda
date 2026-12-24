@@ -3,7 +3,7 @@
 import NextLink from "next/link";
 import styled from "styled-components";
 import { motion } from "framer-motion";
-import { media } from "@/styles/theme";
+import { STOCK_TEXT, price, type ShopCard } from "./shop";
 
 const Card = styled(motion.article)`
   position: relative;
@@ -60,18 +60,16 @@ const SaleBadge = styled.span`
 `;
 
 const Body = styled.div`
-  padding: 16px 18px 20px;
+  padding: 14px 14px 18px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 `;
 
 const Category = styled.span`
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.sunriseOrange};
+  color: #A85708;
 `;
 
 const Name = styled.h3`
@@ -89,6 +87,7 @@ const Name = styled.h3`
 
 const PriceRow = styled.div`
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
   margin-top: 4px;
@@ -103,52 +102,32 @@ const Price = styled.span`
 
 const OldPrice = styled.span`
   font-size: 0.9rem;
-  color: #9CA3AF;
+  color: ${({ theme }) => theme.colors.inkMuted};
   text-decoration: line-through;
   font-variant-numeric: tabular-nums;
 `;
 
 const StockLabel = styled.span<{ $low?: boolean; $out?: boolean }>`
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: ${({ $out, $low }) =>
-    $out ? "#9CA3AF" : $low ? "#F59E0B" : "#16A34A"};
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: ${({ $out, $low }) => ($out ? "#6B7280" : $low ? "#B45309" : "#15803D")};
 `;
 
 const Link = styled(NextLink)`
   text-decoration: none;
   color: inherit;
   display: block;
+  min-width: 0;
+  border-radius: ${({ theme }) => theme.radius.card};
+  &:focus-visible {
+    outline: 3px solid ${({ theme }) => theme.colors.sunriseOrange};
+    outline-offset: 3px;
+  }
 `;
 
-export type ProductCardProps = {
-  slug: string;
-  name: string;
-  image?: string | null;
-  category?: string;
-  price: number;
-  comparePrice?: number | null;
-  currency?: string;
-  stockStatus?: "in_stock" | "low_stock" | "out_of_stock";
-  onSale?: boolean;
-};
-
-export function ProductCard({
-  slug,
-  name,
-  image,
-  category,
-  price,
-  comparePrice,
-  currency = "USD",
-  stockStatus = "in_stock",
-  onSale,
-}: ProductCardProps) {
-  const fmt = (n: number) =>
-    new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n);
-
+export function ProductCard({ product: p }: { product: ShopCard }) {
   return (
-    <Link href={`/marketplace/${slug}`}>
+    <Link href={`/marketplace/${p.slug}`}>
       <Card
         initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
@@ -156,36 +135,20 @@ export function ProductCard({
         transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       >
         <ImageWrap>
-          {image ? (
-            <Img src={image} alt={name} loading="lazy" />
-          ) : (
-            <Placeholder aria-hidden>
-              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2">
-                <rect x="2" y="7" width="20" height="14" rx="2" />
-                <path d="M16 7V5a4 4 0 00-8 0v2" />
-              </svg>
-            </Placeholder>
-          )}
-          {onSale && <SaleBadge>Sale</SaleBadge>}
+          {p.image ? <Img src={p.image} alt="" loading="lazy" /> : <Placeholder aria-hidden>📦</Placeholder>}
+          {p.was_cents !== null && <SaleBadge>Sale</SaleBadge>}
         </ImageWrap>
         <Body>
-          {category && <Category>{category}</Category>}
-          <Name>{name}</Name>
+          {p.category && <Category>{p.category.name}</Category>}
+          <Name>{p.name}</Name>
           <PriceRow>
-            <Price>{fmt(price)}</Price>
-            {comparePrice && comparePrice > price && (
-              <OldPrice>{fmt(comparePrice)}</OldPrice>
+            <Price>{price(p.price_cents, p.currency)}</Price>
+            {p.was_cents !== null && (
+              <OldPrice aria-label={`Was ${price(p.was_cents, p.currency)}`}>{price(p.was_cents, p.currency)}</OldPrice>
             )}
           </PriceRow>
-          <StockLabel
-            $low={stockStatus === "low_stock"}
-            $out={stockStatus === "out_of_stock"}
-          >
-            {stockStatus === "in_stock"
-              ? "In stock"
-              : stockStatus === "low_stock"
-                ? "Low stock"
-                : "Out of stock"}
+          <StockLabel $low={p.stock_status === "low_stock"} $out={p.stock_status === "out_of_stock"}>
+            {STOCK_TEXT[p.stock_status]}
           </StockLabel>
         </Body>
       </Card>

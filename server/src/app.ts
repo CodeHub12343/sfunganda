@@ -28,6 +28,8 @@ import adminApplicationsRoutes from "./routes/adminApplications.js";
 import adminVerificationsRoutes from "./routes/adminVerifications.js";
 import adminFundingRoutes from "./routes/adminFunding.js";
 import adminPayForwardRoutes from "./routes/adminPayForward.js";
+import adminMarketplaceRoutes from "@/routes/adminMarketplace.js";
+import publicMarketplaceRoutes from "@/routes/publicMarketplace.js";
 import adminPartnersRoutes from "./routes/adminPartners.js";
 import partnerRoutes from "./routes/partner.js";
 import financeRoutes from "./routes/finance.js";
@@ -151,6 +153,8 @@ export function buildApp() {
   app.use("/v1/admin/partners", adminPartnersRoutes);
   app.use("/v1/admin/funding", adminFundingRoutes);
   app.use("/v1/admin/pay-forward", adminPayForwardRoutes);
+  app.use("/v1/admin/marketplace", adminMarketplaceRoutes);
+  app.use("/v1/public/marketplace", publicMarketplaceRoutes);
   app.use("/v1/partner", partnerRoutes);
   app.use("/v1/applications", applicationsRoutes);
   app.use("/v1/public", publicPortalRoutes);

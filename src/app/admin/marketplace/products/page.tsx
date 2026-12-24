@@ -1,222 +1,144 @@
 "use client";
 
-import { useState } from "react";
-import styled from "styled-components";
 import NextLink from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import styled from "styled-components";
+import { Badge, Banner, Button, Card, EmptyState, FilterChip, SearchField, Skeleton } from "@/components/admin-mobile";
 import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  FilterChip,
-  SearchField,
-  amMedia,
-} from "@/components/admin-mobile";
+  Chips, LinkButton, PRODUCT_LABEL, STOCK_LABEL, Thumb, photoUrl, useShop,
+  type Overview, type Product, type ProductStatus,
+} from "@/components/marketplace/admin";
+import { Muted, Page, Row, Title, money } from "@/components/partner/kit";
 
 export const dynamic = "force-dynamic";
 
-const Page = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-`;
+type List = { products: Product[]; total: number; page: number; pages: number; counts: Partial<Record<ProductStatus, number>> };
 
-const Title = styled.h1`
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
+const Line = styled(NextLink)`
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 10px 0;
+  border-top: 1px solid var(--am-border);
   color: var(--am-ink);
-`;
-
-const Toolbar = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-`;
-
-const TopRow = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  > :first-child {
-    flex: 1 1 260px;
-  }
-  > a {
-    display: inline-flex;
-  }
-`;
-
-const Chips = styled.div`
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: none;
-  &::-webkit-scrollbar { display: none; }
-`;
-
-const Table = styled.div`
-  display: flex;
-  flex-direction: column;
-`;
-
-const Row = styled(NextLink)`
-  display: grid;
-  grid-template-columns: 48px 1fr auto auto auto;
-  gap: 12px;
-  align-items: center;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--am-border);
   text-decoration: none;
-  color: inherit;
-  transition: background 0.1s;
-  &:hover {
-    background: var(--am-bg-soft);
+  &:first-child {
+    border-top: 0;
   }
-  ${amMedia.md} {
-    grid-template-columns: 48px 1fr 120px 100px 100px 80px;
+  &:focus-visible {
+    outline: 2px solid var(--am-brand-500);
+  }
+  > div {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+  }
+  strong {
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  small {
+    font-size: 13px;
+    color: var(--am-ink-muted);
+  }
+  > b {
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
   }
 `;
 
-const Thumb = styled.div`
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
-  background: var(--am-bg-soft);
-  border: 1px solid var(--am-border);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  color: var(--am-ink-subtle);
-`;
+function Products() {
+  const asked = useSearchParams().get("status");
+  const [status, setStatus] = useState<ProductStatus | null>(asked && asked in PRODUCT_LABEL ? (asked as ProductStatus) : null);
+  const [text, setText] = useState("");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setQ(text.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [text]);
 
-const NameCell = styled.div`
-  min-width: 0;
-`;
-
-const ProductName = styled.div`
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--am-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-`;
-
-const ProductSku = styled.div`
-  font-size: 12px;
-  color: var(--am-ink-muted);
-  margin-top: 2px;
-`;
-
-const PriceCell = styled.span`
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--am-ink);
-  font-variant-numeric: tabular-nums;
-  display: none;
-  ${amMedia.md} { display: block; }
-`;
-
-const StockCell = styled.span<{ $low?: boolean; $out?: boolean }>`
-  font-size: 13px;
-  font-weight: 500;
-  color: ${({ $out, $low }) => ($out ? "var(--am-danger-600, #DC2626)" : $low ? "var(--am-warning-600, #D97706)" : "var(--am-success-600, #16A34A)")};
-  display: none;
-  ${amMedia.md} { display: block; }
-`;
-
-const MobilePrice = styled.span`
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--am-ink);
-  font-variant-numeric: tabular-nums;
-  ${amMedia.md} { display: none; }
-`;
-
-const STATUSES = ["all", "active", "draft", "archived"] as const;
-
-const PRODUCTS: { id: string; name: string; sku: string; price: number; stock: number; status: string; category: string }[] = [];
-
-function statusTone(s: string): "success" | "warning" | "neutral" {
-  if (s === "active") return "success";
-  if (s === "draft") return "warning";
-  return "neutral";
-}
-
-export default function AdminProducts() {
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<string>("all");
-
-  const filtered = PRODUCTS.filter((p) => {
-    if (status !== "all" && p.status !== status) return false;
-    if (query) {
-      const q = query.toLowerCase();
-      return p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
-    }
-    return true;
-  });
+  const query = new URLSearchParams({ q, page: String(page), ...(status ? { status } : {}) });
+  const { data, error, reload } = useShop<List>(`/products?${query}`);
+  const rights = useShop<Overview>("").data;
+  const choose = (s: ProductStatus | null) => {
+    setStatus(s);
+    setPage(1);
+  };
+  const nothing = data && data.total === 0 && !q && !status && !data.counts.archived;
+  const add = rights?.can_manage && <LinkButton href="/admin/marketplace/products/new">Add product</LinkButton>;
 
   return (
     <Page>
-      <Title>Products</Title>
-
-      <Toolbar>
-        <TopRow>
-          <SearchField
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onClear={() => setQuery("")}
-            placeholder="Search products..."
-          />
-          <NextLink href="/admin/marketplace/products/new" style={{ textDecoration: "none" }}>
-            <Button>+ Add Product</Button>
-          </NextLink>
-        </TopRow>
-        <Chips>
-          {STATUSES.map((s) => (
-            <FilterChip key={s} active={status === s} onClick={() => setStatus(s)}>
-              {s === "all" ? "All" : s}
-            </FilterChip>
-          ))}
-        </Chips>
-      </Toolbar>
-
-      <Card padding="none">
-        {filtered.length === 0 ? (
-          <EmptyState
-            title="No products found"
-            description="Try a different search or add your first product."
-            action={
-              <NextLink href="/admin/marketplace/products/new" style={{ textDecoration: "none" }}>
-                <Button>+ Add Product</Button>
-              </NextLink>
-            }
-          />
-        ) : (
-          <Table>
-            {filtered.map((p) => (
-              <Row key={p.id} href={`/admin/marketplace/products/${p.id}`}>
-                <Thumb>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 7V5a4 4 0 00-8 0v2" /></svg>
-                </Thumb>
-                <NameCell>
-                  <ProductName>{p.name}</ProductName>
-                  <ProductSku>{p.sku} · {p.category}</ProductSku>
-                </NameCell>
-                <PriceCell>${p.price.toFixed(2)}</PriceCell>
-                <StockCell $low={p.stock > 0 && p.stock <= 5} $out={p.stock === 0}>
-                  {p.stock === 0 ? "Out of stock" : p.stock <= 5 ? `${p.stock} left` : `${p.stock} in stock`}
-                </StockCell>
-                <Badge tone={statusTone(p.status)}>{p.status}</Badge>
-                <MobilePrice>${p.price.toFixed(2)}</MobilePrice>
-              </Row>
+      <Row style={{ justifyContent: "space-between" }}>
+        <Title>Products</Title>
+        {data && !nothing && add}
+      </Row>
+      {error && (
+        <Banner tone="danger" title="Products could not be loaded" action={<Button size="sm" onClick={reload}>Try again</Button>}>
+          {error}
+        </Banner>
+      )}
+      {!data && !error && <Skeleton height={260} />}
+      {nothing && (
+        <Card>
+          <EmptyState title="No products yet" description="Add your first product. Nothing appears in the shop until it is approved." action={add} />
+        </Card>
+      )}
+      {data && !nothing && (
+        <>
+          <SearchField value={text} onChange={(e) => setText(e.target.value)} onClear={() => setText("")} placeholder="Search by name or SKU" />
+          <Chips>
+            <FilterChip active={status === null} onClick={() => choose(null)}>All</FilterChip>
+            {(Object.keys(PRODUCT_LABEL) as ProductStatus[]).map((s) => (
+              <FilterChip key={s} active={status === s} onClick={() => choose(s)}>
+                {PRODUCT_LABEL[s].label} {data.counts[s] ?? 0}
+              </FilterChip>
             ))}
-          </Table>
-        )}
-      </Card>
+          </Chips>
+          <Card>
+            {data.products.length === 0 && <Muted>No products match.</Muted>}
+            {data.products.map((p) => (
+              <Line key={p.id} href={`/admin/marketplace/products/${p.id}`}>
+                <Thumb>{p.images[0] ? <img src={photoUrl(p.id, p.images[0].id)} alt="" loading="lazy" /> : <span aria-hidden>📦</span>}</Thumb>
+                <div>
+                  <strong>{p.name}</strong>
+                  <small>{p.sku}{p.category_name ? ` · ${p.category_name}` : ""}</small>
+                  <Row>
+                    <Badge tone={PRODUCT_LABEL[p.status].tone}>{PRODUCT_LABEL[p.status].label}</Badge>
+                    {p.status === "approved" && p.stock_status !== "in_stock" && (
+                      <Badge tone={STOCK_LABEL[p.stock_status].tone}>{STOCK_LABEL[p.stock_status].label}</Badge>
+                    )}
+                    {p.hidden_because.length > 0 && <Badge tone="warning">Hidden</Badge>}
+                  </Row>
+                </div>
+                <b>{p.price_cents ? money(p.on_sale ? p.sale_price_cents! : p.price_cents, p.currency) : "No price"}</b>
+              </Line>
+            ))}
+          </Card>
+          {data.pages > 1 && (
+            <Row style={{ justifyContent: "center" }}>
+              <Button variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+              <Muted>Page {data.page} of {data.pages}</Muted>
+              <Button variant="secondary" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Next</Button>
+            </Row>
+          )}
+        </>
+      )}
     </Page>
+  );
+}
+
+export default function ProductsPage() {
+  return (
+    <Suspense fallback={<Skeleton height={260} />}>
+      <Products />
+    </Suspense>
   );
 }

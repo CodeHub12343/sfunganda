@@ -2,97 +2,74 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-export type CartItem = {
-  productId: string;
-  slug: string;
-  name: string;
-  image?: string | null;
-  price: number;
-  comparePrice?: number | null;
-  currency: string;
-  quantity: number;
-  variant?: string;
-};
+// The cart remembers only what was chosen. Names, prices and stock are always
+// asked from the shop, so a cart kept for weeks never shows an old price.
+
+export type CartItem = { product_id: string; variant_id: string | null; quantity: number; name: string };
 
 type CartCtx = {
   items: CartItem[];
+  /** False until the saved cart has been read. */
+  ready: boolean;
   count: number;
-  subtotal: number;
-  currency: string;
-  add: (item: Omit<CartItem, "quantity"> & { quantity?: number }) => void;
-  update: (productId: string, quantity: number) => void;
-  remove: (productId: string) => void;
-  clear: () => void;
+  add: (item: CartItem) => void;
+  /** A quantity of 0 removes the item. */
+  update: (product_id: string, variant_id: string | null, quantity: number) => void;
 };
 
 const Ctx = createContext<CartCtx | null>(null);
-
-const STORAGE_KEY = "sfu_cart";
+const STORAGE_KEY = "sfu_cart_v2";
+export const MAX_LINES = 50;
+const MAX_QUANTITY = 999;
 
 function loadCart(): CartItem[] {
-  if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    if (!Array.isArray(saved)) return [];
+    return (saved as CartItem[])
+      .filter((i) => i && /^[a-f0-9]{24}$/.test(i.product_id) && Number.isInteger(i.quantity) && i.quantity > 0)
+      .slice(0, MAX_LINES);
   } catch {
     return [];
   }
 }
 
-function saveCart(items: CartItem[]) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  } catch {}
-}
-
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
-  const [hydrated, setHydrated] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     setItems(loadCart());
-    setHydrated(true);
+    setReady(true);
   }, []);
-
   useEffect(() => {
-    if (hydrated) saveCart(items);
-  }, [items, hydrated]);
+    if (!ready) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      // Private browsing may refuse; the cart then lasts for this visit.
+    }
+  }, [items, ready]);
 
-  const add = useCallback((item: Omit<CartItem, "quantity"> & { quantity?: number }) => {
+  const add = useCallback((item: CartItem) => {
     setItems((prev) => {
-      const idx = prev.findIndex((x) => x.productId === item.productId && x.variant === item.variant);
-      if (idx >= 0) {
-        const copy = [...prev];
-        copy[idx] = { ...copy[idx], quantity: copy[idx].quantity + (item.quantity ?? 1) };
-        return copy;
-      }
-      return [...prev, { ...item, quantity: item.quantity ?? 1 }];
+      const same = (x: CartItem) => x.product_id === item.product_id && x.variant_id === item.variant_id;
+      return prev.some(same)
+        ? prev.map((x) => (same(x) ? { ...x, quantity: Math.min(MAX_QUANTITY, x.quantity + item.quantity) } : x))
+        : [...prev, item].slice(-MAX_LINES);
     });
   }, []);
-
-  const update = useCallback((productId: string, quantity: number) => {
+  const update = useCallback((product_id: string, variant_id: string | null, quantity: number) => {
     setItems((prev) =>
-      quantity <= 0
-        ? prev.filter((x) => x.productId !== productId)
-        : prev.map((x) => (x.productId === productId ? { ...x, quantity } : x))
+      prev.flatMap((x) =>
+        x.product_id !== product_id || x.variant_id !== variant_id ? [x] : quantity > 0 ? [{ ...x, quantity: Math.min(MAX_QUANTITY, quantity) }] : []
+      )
     );
   }, []);
 
-  const remove = useCallback((productId: string) => {
-    setItems((prev) => prev.filter((x) => x.productId !== productId));
-  }, []);
-
-  const clear = useCallback(() => setItems([]), []);
-
   const count = useMemo(() => items.reduce((n, i) => n + i.quantity, 0), [items]);
-  const subtotal = useMemo(() => items.reduce((n, i) => n + i.price * i.quantity, 0), [items]);
-  const currency = items[0]?.currency ?? "USD";
-
-  return (
-    <Ctx.Provider value={{ items, count, subtotal, currency, add, update, remove, clear }}>
-      {children}
-    </Ctx.Provider>
-  );
+  const value = useMemo(() => ({ items, ready, count, add, update }), [items, ready, count, add, update]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export function useCart() {
