@@ -3,9 +3,11 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
-import type { Map as LeafletMap, Marker } from "leaflet";
+import type { Layer, Map as LeafletMap, Marker } from "leaflet";
 
 export type Pin = { id: string; name: string; lat: number; lng: number; count: number; underWay: boolean };
+/** One country's homes helped another country's, by pin id. */
+export type Line = { from: string; to: string };
 
 const Host = styled.div`
   position: relative;
@@ -79,6 +81,15 @@ const Host = styled.div`
     outline: 3px solid ${({ theme }) => theme.colors.trustBlue};
     outline-offset: 3px;
   }
+  .arrow {
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+  .arrow svg {
+    display: block;
+    filter: drop-shadow(0 0 2px #fff);
+  }
   @keyframes pin-pulse {
     from {
       transform: scale(1);
@@ -99,19 +110,34 @@ const Host = styled.div`
 
 const label = (p: Pin) => `${p.name}: ${p.count} ${p.count === 1 ? "home" : "homes"}`;
 
+type Point = [number, number];
+/** A gentle curve, so lines in both directions between two countries do not overlap. */
+function curve([y1, x1]: Point, [y2, x2]: Point): Point[] {
+  const cy = (y1 + y2) / 2 + (x2 - x1) * 0.18;
+  const cx = (x1 + x2) / 2 - (y2 - y1) * 0.18;
+  return Array.from({ length: 33 }, (_, i) => {
+    const t = i / 32;
+    const u = 1 - t;
+    return [u * u * y1 + 2 * u * t * cy + t * t * y2, u * u * x1 + 2 * u * t * cx + t * t * x2];
+  });
+}
+
 /** One pin per country. The zoom limit keeps it a map of countries, not places. */
 export default function WorldMap({
   pins,
+  lines,
   selected,
   onSelect,
 }: {
   pins: Pin[];
+  lines: Line[];
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const markers = useRef(new Map<string, Marker>());
+  const drawn = useRef<Layer[]>([]);
   const select = useRef(onSelect);
   select.current = onSelect;
   const showAll = useRef(() => {});
@@ -158,6 +184,31 @@ export default function WorldMap({
       if (!alive || map.current !== m) return;
       markers.current.forEach((x) => x.remove());
       markers.current.clear();
+      drawn.current.forEach((x) => x.remove());
+      drawn.current = [];
+      for (const l of lines) {
+        const from = pins.find((p) => p.id === l.from);
+        const to = pins.find((p) => p.id === l.to);
+        if (!from || !to || from === to) continue;
+        const path = curve([from.lat, from.lng], [to.lat, to.lng]);
+        const a = m.project(path[15]!, 4);
+        const b = m.project(path[17]!, 4);
+        const turn = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+        // The list beside the map says the same in words, so this stays silent.
+        const quiet = { interactive: false, keyboard: false };
+        drawn.current.push(
+          L.polyline(path, { color: "#fff", weight: 6, opacity: 0.9, ...quiet }).addTo(m),
+          L.polyline(path, { color: "#c2410c", weight: 3, ...quiet }).addTo(m),
+          L.marker(path[16]!, {
+            ...quiet,
+            icon: L.divIcon({
+              className: "arrow",
+              html: `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" style="transform:rotate(${turn}deg)"><path d="M3 2l13 7-13 7 3-7z" fill="#c2410c"/></svg>`,
+              iconSize: [18, 18],
+            }),
+          }).addTo(m)
+        );
+      }
       for (const p of pins) {
         const marker = L.marker([p.lat, p.lng], {
           icon: L.divIcon({
@@ -192,7 +243,7 @@ export default function WorldMap({
     };
     // `mark` only reads refs and the current selection.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, pins]);
+  }, [ready, pins, lines]);
 
   function mark() {
     markers.current.forEach((x, id) => x.getElement()?.classList.toggle("selected", id === selected));

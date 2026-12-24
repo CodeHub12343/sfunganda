@@ -167,7 +167,13 @@ The reserve size, contribution share and definition of surplus are settings with
 
 **Part 1 built 24 December 2026** (`/impact`): homes in the programme, children, countries, homes waiting for funding, the world map and success stories. Not live until Phase 0 is done.
 
-**Part 2 waits for Phases 4 and 5:** every money figure, orphanages supported, businesses established, self-sustaining communities, and the lines showing who helped whom.
+**Part 2 built 24 December 2026:** money totals, homes funded, homes earning from their project, self-sustaining homes, and the lines showing who helped whom. They stay at zero until funding is switched on (Phases 4 and 5).
+
+**How part 2 works**
+- Money is added up from the ledger. If the ledger and the funding records disagree, the money totals are hidden and an error is logged.
+- A money total appears only once it covers at least three homes. With one or two, it would tell the public what a single home borrowed or repaid.
+- A line is drawn only for a completed gift, and only while both homes are public. No amount is shown on it.
+- "Homes earning from their project" replaces "businesses established". It counts homes whose newest approved report shows project income, because no separate record of a partner's business exists.
 
 **How part 1 works**
 - The map has one pin per country, placed in the middle of the country. No home's location is ever sent to the browser.
@@ -181,11 +187,11 @@ Every figure is calculated from records. None can be typed in by hand.
 |---|---|
 | Orphanages supported | Partners with at least one confirmed funding release |
 | Children benefiting | Latest approved report from each active partner |
-| Funding distributed | Confirmed releases in the ledger |
+| Funding given | Confirmed releases in the ledger, without reversed ones |
 | Funding repaid | Confirmed repayments in the ledger |
-| Businesses established | Partner businesses approved as active |
+| Homes earning from their project | Newest approved report shows project income |
 | Self-sustaining communities | Partners whose latest assessment passed |
-| Funds paid forward | Confirmed contributions |
+| Funds passed on | Gifts that reached the next home, from the ledger |
 | Countries | Distinct countries of active partners |
 
 - World map showing partners at country or region level only. Exact locations are never published, to protect children.

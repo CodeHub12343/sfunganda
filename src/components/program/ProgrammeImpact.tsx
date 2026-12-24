@@ -16,8 +16,23 @@ const WorldMap = dynamic(() => import("./WorldMap"), { ssr: false });
 
 type Home = { slug: string; name: string; project_title: string; status: AppStatus; partner: boolean };
 type Place = { code: string | null; name: string; lat: number | null; lng: number | null; homes: Home[] };
+/** `cents` is null when so few homes are in it that it would show one home's figures. */
+type Total = { homes: number; cents: number | null };
+type End = { slug: string; name: string; place: string };
 type Impact = {
-  totals: { homes: number; children: number; homes_reporting: number; countries: number; awaiting_funding: number };
+  totals: {
+    homes: number;
+    children: number;
+    homes_reporting: number;
+    countries: number;
+    awaiting_funding: number;
+    supported: number;
+    earning: number;
+    self_sustaining: number;
+  };
+  /** Null while our records and the ledger are being checked. */
+  money: { currency: string; minimum_homes: number; released: Total; repaid: Total; passed_on: Total } | null;
+  links: { from: End; to: End; passed_on: string }[];
   places: Place[];
   stories: { title: string; story: string; happened_on: string; home: string; slug: string; country: string }[];
 };
@@ -37,13 +52,13 @@ const Lead = styled.p`
   line-height: 1.65;
   color: ${({ theme }) => theme.colors.inkSoft};
 `;
-const Tiles = styled.dl`
+const Tiles = styled.dl<{ $wide?: boolean }>`
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: ${({ $wide }) => ($wide ? "repeat(auto-fit, minmax(240px, 1fr))" : "repeat(2, minmax(0, 1fr))")};
   gap: 1rem;
   margin: 0;
   ${media.lg} {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(${({ $wide }) => ($wide ? 3 : 4)}, minmax(0, 1fr));
   }
   div {
     display: flex;
@@ -250,6 +265,41 @@ const Stories = styled.div`
     color: ${({ theme }) => theme.colors.trustBlue};
   }
 `;
+const Chain = styled.ul`
+  list-style: none;
+  display: grid;
+  gap: 1rem;
+  margin: 1.75rem 0 0;
+  padding: 0;
+  ${media.md} {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.1rem 1.25rem;
+    border-radius: ${({ theme }) => theme.radius.card};
+    border: 1px solid ${({ theme }) => theme.colors.border};
+    background: #fff;
+    box-shadow: ${({ theme }) => theme.shadow.soft};
+    overflow-wrap: anywhere;
+  }
+  a {
+    font-weight: 700;
+    line-height: 1.3;
+    color: ${({ theme }) => theme.colors.trustBlue};
+  }
+  svg {
+    color: #c2410c;
+  }
+  small {
+    grid-column: 1 / -1;
+    font-size: 0.88rem;
+    color: ${({ theme }) => theme.colors.inkSoft};
+  }
+`;
 const Later = styled.div`
   display: grid;
   gap: 0.5rem;
@@ -272,6 +322,9 @@ const KINDS: { status: AppStatus; dot: string }[] = [
 const homes = (n: number) => `${n} ${n === 1 ? "home" : "homes"}`;
 const day = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en", { dateStyle: "long", timeZone: "UTC" });
+
+const cash = (cents: number, currency: string) =>
+  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
 
 export function ProgrammeImpact() {
   const [data, setData] = useState<Impact | null>(null);
@@ -298,6 +351,16 @@ export function ProgrammeImpact() {
         .filter((p) => p.homes.length > 0),
     [data, kind]
   );
+  const lines = useMemo(() => {
+    const seen = new Set<string>();
+    const shown = new Set(places.flatMap((p) => p.homes.map((h) => h.slug)));
+    return (data?.links ?? []).flatMap((l) => {
+      const key = `${l.from.place}>${l.to.place}`;
+      if (l.from.place === l.to.place || seen.has(key) || !shown.has(l.from.slug) || !shown.has(l.to.slug)) return [];
+      seen.add(key);
+      return [{ from: l.from.place, to: l.to.place }];
+    });
+  }, [data, places]);
   const pins = useMemo(
     () =>
       places.flatMap((p) =>
@@ -337,6 +400,15 @@ export function ProgrammeImpact() {
     { n: t.countries, label: t.countries === 1 ? "country taking part" : "countries taking part", how: "Where the homes in the programme are." },
     { n: t.awaiting_funding, label: t.awaiting_funding === 1 ? "home waiting for funding" : "homes waiting for funding", how: "Verified homes on the public lineup." },
   ];
+  const links = data?.links ?? [];
+  const money = data?.money;
+  const started = !!t && (t.supported > 0 || (money ? money.passed_on.homes > 0 : false));
+  const country = (id: string) => data?.places.find((p) => (p.code ?? p.name) === id)?.name ?? id;
+  const sums = money && [
+    { x: money.released, label: "given to homes", how: `Received by ${homes(money.released.homes)}.` },
+    { x: money.repaid, label: "repaid by homes", how: `Repaid by ${homes(money.repaid.homes)}, ready to help others.` },
+    { x: money.passed_on, label: "passed on to the next home", how: `Given by ${homes(money.passed_on.homes)}.` },
+  ];
 
   return (
     <div aria-busy={!data}>
@@ -361,6 +433,7 @@ export function ProgrammeImpact() {
           <Lead>
             Each pin stands for a whole country, never an address. This keeps the children safe. Only homes that agreed to
             be public are named.
+            {lines.length > 0 && " An arrow points from a home that gave to the home it helped."}
           </Lead>
           {kinds.length > 0 && (
             <Chips role="group" aria-label="Show homes by stage">
@@ -376,7 +449,7 @@ export function ProgrammeImpact() {
           )}
           <Explorer style={{ marginTop: kinds.length ? 0 : "1.5rem" }}>
             <MapBox>
-              <WorldMap pins={pins} selected={selected} onSelect={setSelected} />
+              <WorldMap pins={pins} lines={lines} selected={selected} onSelect={setSelected} />
               {data && data.places.length === 0 && (
                 <Note>
                   <strong>The map is ready for its first home.</strong>
@@ -397,6 +470,13 @@ export function ProgrammeImpact() {
                         <Link href={`/lineup/${h.slug}`}>{h.name}</Link>
                         {h.project_title && <p>{h.project_title}</p>}
                         <StatusBadge status={h.status} />
+                        {links
+                          .filter((l) => l.from.slug === h.slug || l.to.slug === h.slug)
+                          .map((l) => (
+                            <p key={`${l.from.slug}>${l.to.slug}`}>
+                              {l.from.slug === h.slug ? `Helped ${l.to.name}` : `Helped by ${l.from.name}`}
+                            </p>
+                          ))}
                       </HomeItem>
                     ))}
                   </ul>
@@ -451,13 +531,81 @@ export function ProgrammeImpact() {
               ))}
             </Stories>
           )}
-          <Later>
-            <strong>Still to come: funding given, repaid and passed on</strong>
-            <span>
-              These totals, and the lines on the map showing which home helped another, will appear when the funding
-              programme opens after legal review.
-            </span>
-          </Later>
+        </Container>
+      </Band>
+
+      <Band $soft>
+        <Container $wide>
+          <SectionLabel>From one home to the next</SectionLabel>
+          <h2>Receive, grow, repay, give back</h2>
+          <Lead>Money comes back and helps again. These figures are read from our accounts, never typed in.</Lead>
+          {started && t ? (
+            <>
+              <Tiles $wide style={{ marginTop: "1.75rem" }}>
+                {sums?.map(({ x, label, how }) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd className="n">{x.cents === null ? "–" : cash(x.cents, money!.currency)}</dd>
+                    <dd className="how">
+                      {x.homes === 0
+                        ? "None so far."
+                        : x.cents === null
+                          ? `Shown once ${money!.minimum_homes} homes are included, to keep each home’s figures private.`
+                          : how}
+                    </dd>
+                  </div>
+                ))}
+                <div>
+                  <dt>{t.supported === 1 ? "home funded" : "homes funded"}</dt>
+                  <dd className="n">
+                    <StatCounter value={t.supported} />
+                  </dd>
+                  <dd className="how">Homes that have received at least one payment.</dd>
+                </div>
+                <div>
+                  <dt>{t.earning === 1 ? "home earning from its project" : "homes earning from their project"}</dt>
+                  <dd className="n">
+                    <StatCounter value={t.earning} />
+                  </dd>
+                  <dd className="how">From each home&rsquo;s newest approved report.</dd>
+                </div>
+                <div>
+                  <dt>{t.self_sustaining === 1 ? "self-sustaining home" : "self-sustaining homes"}</dt>
+                  <dd className="n">
+                    <StatCounter value={t.self_sustaining} />
+                  </dd>
+                  <dd className="how">Passed their latest review, with a surplus and a safe reserve.</dd>
+                </div>
+              </Tiles>
+              {!money && <Lead style={{ marginTop: "1rem" }}>We are checking the money totals. They will be back soon.</Lead>}
+            </>
+          ) : (
+            data && (
+              <Later>
+                <strong>No funding has been given yet</strong>
+                <span>
+                  The funding programme opens after legal review. The money given, repaid and passed on will then be
+                  counted here, with every home that helped another.
+                </span>
+              </Later>
+            )
+          )}
+          {links.length > 0 && (
+            <Chain aria-label="Homes that helped another home">
+              {links.map((l) => (
+                <li key={`${l.from.slug}>${l.to.slug}`}>
+                  <Link href={`/lineup/${l.from.slug}`}>{l.from.name}</Link>
+                  <svg role="img" aria-label="helped" width="28" height="16" viewBox="0 0 28 16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M2 8h23M18.5 2l6.5 6-6.5 6" />
+                  </svg>
+                  <Link href={`/lineup/${l.to.slug}`}>{l.to.name}</Link>
+                  <small>
+                    {l.from.place === l.to.place ? country(l.from.place) : `${country(l.from.place)} to ${country(l.to.place)}`} · {day(l.passed_on)}
+                  </small>
+                </li>
+              ))}
+            </Chain>
+          )}
         </Container>
       </Band>
     </div>
