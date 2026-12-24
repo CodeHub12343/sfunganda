@@ -9,7 +9,10 @@
    admin shell inherits the same identity as the landing page without any
    component rewrite. */
 
-:root {
+/* .am-light keeps an area light whatever the phone's own setting: the public
+   site and the supporters' area are designed for light only. */
+:root,
+.am-light {
   /* Brand — trustBlue as the institutional anchor (#103D7A). */
   --am-brand-600: #103d7a;
   --am-brand-500: #1f5aa6;
@@ -155,7 +158,8 @@
 /* Phones and tablets: rounder shapes, and one place that says how much room
    the floating dock needs so nothing is ever hidden behind it. */
 @media (max-width: 1023px) {
-  :root {
+  :root,
+  .am-light {
     --am-radius-sm: 10px;
     --am-radius-md: 16px;
     --am-radius-lg: 24px;

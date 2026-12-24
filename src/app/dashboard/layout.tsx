@@ -1,3 +1,4 @@
+import "@/styles/admin-tokens.css";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { api, ApiClientError } from "@/lib/api";

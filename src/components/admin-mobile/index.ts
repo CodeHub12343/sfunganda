@@ -42,3 +42,7 @@ export type { NavLink, NavGroup, NavIcon } from "./nav";
 export { Icon } from "./icons";
 export { UploadsProvider, UploadsBanner, useUploads } from "./UploadsProvider";
 export type { UploadRecord, UploadStatus, UploadKind } from "./UploadsProvider";
+export { MenuSheet, MenuAccount } from "./MenuSheet";
+export type { MenuGroup, MenuTone } from "./MenuSheet";
+export type { DockTab } from "./BottomTabBar";
+export { dawnGlow, phonePage } from "./shell";

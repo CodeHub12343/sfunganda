@@ -12,6 +12,8 @@ import { amMedia } from "./tokens";
  */
 type Props = {
   title: string;
+  /** What the strip says at the top of a page. */
+  brand?: string;
   back: { href: string; label: string } | null;
 };
 
@@ -140,7 +142,7 @@ function useScrolled(): boolean {
   return scrolled;
 }
 
-export function TopBar({ title, back }: Props) {
+export function TopBar({ title, back, brand = "Sarah's Foundation" }: Props) {
   const scrolled = useScrolled();
   return (
     <Bar data-scrolled={scrolled ? "true" : "false"}>
@@ -165,7 +167,7 @@ export function TopBar({ title, back }: Props) {
           {/* The page's own heading is the real title; this repeats it once
               that heading has scrolled away. */}
           <Swap aria-hidden="true">
-            <span data-on={!scrolled}>Sarah&apos;s Foundation</span>
+            <span data-on={!scrolled}>{brand}</span>
             <span data-on={scrolled}>{title}</span>
           </Swap>
         </>

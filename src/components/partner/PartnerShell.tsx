@@ -6,12 +6,19 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import styled from "styled-components";
 import {
   AdminToastProvider,
+  BottomTabBar,
   Button,
   EmptyState,
   Icon,
+  MenuAccount,
+  MenuSheet,
   Skeleton,
+  TopBar,
   amMedia,
+  dawnGlow,
+  phonePage,
   useAdminToast,
+  type MenuGroup,
   type NavIcon,
 } from "@/components/admin-mobile";
 import { ApiClientError, api } from "@/lib/api";
@@ -33,41 +40,67 @@ export function usePartner(): Ctx {
   return c;
 }
 
-const TABS: { href: string; label: string; icon: NavIcon }[] = [
+type Place = { href: string; label: string; icon: NavIcon };
+/** The three used every week have a place in the dock; the rest are in its menu. */
+const EVERYDAY: Place[] = [
   { href: "/partner", label: "Overview", icon: "home" },
   { href: "/partner/reports", label: "Reports", icon: "file-text" },
+  { href: "/partner/help", label: "Help", icon: "message" },
+];
+const HOME_PLACES: Place[] = [
   { href: "/partner/milestones", label: "Milestones", icon: "check-square" },
-  { href: "/partner/help", label: "Help", icon: "share" },
+  { href: "/partner/funding", label: "Funding and repayments", icon: "wallet" },
+  { href: "/partner/give-back", label: "Helping the next home", icon: "heart" },
   { href: "/partner/home", label: "Our home", icon: "building" },
+];
+const ALL = [...EVERYDAY, ...HOME_PLACES];
+const TABS = ALL.filter((p) => !["/partner/funding", "/partner/give-back"].includes(p.href));
+const GROUPS: MenuGroup[] = [
+  { title: "Everyday", tone: "blue", items: EVERYDAY },
+  { title: "Your home", tone: "gold", items: HOME_PLACES },
+  { title: "Website", tone: "green", items: [{ href: "/", label: "Sarah’s Foundation site", icon: "globe" }] },
 ];
 
 const Root = styled.div`
+  position: relative;
+  isolation: isolate;
   min-height: 100dvh;
-  background: var(--am-bg);
+  overflow-x: clip;
+  background: var(--am-bg-soft);
   color: var(--am-ink);
-  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  ${dawnGlow}
   ${amMedia.lg} {
+    overflow-x: visible;
+    background: var(--am-bg);
     padding-bottom: 48px;
   }
 `;
+const Phone = styled.div`
+  display: contents;
+  ${amMedia.lg} {
+    display: none;
+  }
+`;
 const Top = styled.header`
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: var(--am-surface);
-  border-bottom: 1px solid var(--am-border);
+  display: none;
+  ${amMedia.lg} {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--am-surface);
+    border-bottom: 1px solid var(--am-border);
+  }
 `;
-const Inner = styled.div`
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 0 16px;
-`;
-const Bar = styled(Inner)`
+const Bar = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  max-width: 1080px;
   min-height: 60px;
+  margin: 0 auto;
+  padding: 0 16px;
   div {
     min-width: 0;
   }
@@ -84,58 +117,43 @@ const Bar = styled(Inner)`
   }
 `;
 const Tabs = styled.nav`
-  position: fixed;
-  z-index: 30;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--am-surface);
-  border-top: 1px solid var(--am-border);
-  ${amMedia.lg} {
-    position: static;
-    display: flex;
-    gap: 6px;
-    max-width: 1080px;
-    margin: 0 auto;
-    padding: 0 16px 10px;
-    border: 0;
-  }
+  display: flex;
+  gap: 6px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 16px 10px;
 `;
 const Tab = styled(Link)<{ $on: boolean }>`
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 3px;
-  min-height: 60px;
-  font-size: 11.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 14px;
   font-weight: 600;
   text-decoration: none;
   color: ${({ $on }) => ($on ? "var(--am-brand-600)" : "var(--am-ink-muted)")};
+  background: ${({ $on }) => ($on ? "var(--am-brand-50)" : "transparent")};
+  &:hover {
+    background: var(--am-brand-50);
+  }
   &:focus-visible {
     outline: 2px solid var(--am-brand-600);
     outline-offset: -2px;
   }
-  ${amMedia.lg} {
-    display: flex;
-    align-items: center;
-    min-height: 40px;
-    padding: 0 14px;
-    border-radius: 999px;
-    font-size: 14px;
-    background: ${({ $on }) => ($on ? "var(--am-brand-50)" : "transparent")};
-    &:hover {
-      background: var(--am-brand-50);
-    }
-  }
 `;
 const Main = styled.main`
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 20px 16px;
+  ${phonePage}
+  ${amMedia.lg} {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 20px 16px;
+  }
 `;
+
+const isOn = (pathname: string, href: string) =>
+  href === "/partner" ? pathname === href : pathname.startsWith(href);
 
 export function PartnerShell({ children }: { children: React.ReactNode }) {
   return (
@@ -152,6 +170,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -202,8 +221,26 @@ function Shell({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const place = ALL.find((p) => isOn(pathname, p.href));
+  const inDock = EVERYDAY.find((p) => p.href === place?.href)?.href ?? null;
+  const waiting = data?.requests.filter((r) => !r.closed && r.messages.at(-1)?.from === "staff").length ?? 0;
+  const dock = EVERYDAY.map((p) => ({
+    ...p,
+    ...(p.href === "/partner/reports" && { badge: data?.overdue.length, badgeLabel: "late" }),
+    ...(p.href === "/partner/help" && { badge: waiting, badgeLabel: "to read" }),
+  }));
+
   return (
     <Root>
+      <Phone>
+        <TopBar
+          brand={data?.home.name ?? "Your home"}
+          title={place?.label ?? "Your home"}
+          back={
+            pathname.startsWith("/partner/reports/") ? { href: "/partner/reports", label: "Reports" } : null
+          }
+        />
+      </Phone>
       <Top>
         <Bar>
           <div>
@@ -215,15 +252,17 @@ function Shell({ children }: { children: React.ReactNode }) {
           </Button>
         </Bar>
         <Tabs aria-label="Dashboard">
-          {TABS.map((t) => {
-            const on = t.href === "/partner" ? pathname === t.href : pathname.startsWith(t.href);
-            return (
-              <Tab key={t.href} href={t.href} $on={on} aria-current={on ? "page" : undefined}>
-                <Icon name={t.icon} size={20} />
-                {t.label}
-              </Tab>
-            );
-          })}
+          {TABS.map((t) => (
+            <Tab
+              key={t.href}
+              href={t.href}
+              $on={isOn(pathname, t.href)}
+              aria-current={isOn(pathname, t.href) ? "page" : undefined}
+            >
+              <Icon name={t.icon} size={20} />
+              {t.label}
+            </Tab>
+          ))}
         </Tabs>
       </Top>
       <Main>
@@ -243,6 +282,26 @@ function Shell({ children }: { children: React.ReactNode }) {
           </div>
         )}
       </Main>
+      <Phone>
+        <BottomTabBar
+          label="Dashboard"
+          tabs={dock}
+          activeHref={inDock}
+          onMoreClick={() => setMenu(true)}
+          moreActive={!inDock}
+          menuOpen={menu}
+        />
+      </Phone>
+      <MenuSheet open={menu} onClose={() => setMenu(false)} groups={GROUPS} current={place?.href}>
+        <MenuAccount
+          name={data?.home.name ?? "Your home"}
+          lines={["Partner of Sarah’s Foundation"]}
+          onSignOut={() => {
+            setMenu(false);
+            void signOut();
+          }}
+        />
+      </MenuSheet>
     </Root>
   );
 }

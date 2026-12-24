@@ -238,7 +238,7 @@ const Header = styled.div`
 `;
 
 const Eyebrow = styled.div`
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.sunriseOrange};

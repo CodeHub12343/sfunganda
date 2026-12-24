@@ -4,282 +4,84 @@ import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import styled from "styled-components";
 import { useCallback, useEffect, useState } from "react";
-import { amMedia } from "@/components/admin-mobile/tokens";
+import {
+  BottomTabBar,
+  MenuAccount,
+  MenuSheet,
+  TopBar,
+  amMedia,
+  dawnGlow,
+  phonePage,
+  type MenuGroup,
+  type NavIcon,
+} from "@/components/admin-mobile";
 import { ToastProvider } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
+import { UPDATES_READ } from "./events";
 
 type Me = {
   user: { id: string; email: string; display_name: string } | null;
 };
 
-const NAV = [
-  { href: "/dashboard", label: "Overview" },
-  { href: "/dashboard/follows", label: "Following" },
-  { href: "/dashboard/donations", label: "Donations" },
-  { href: "/dashboard/notifications", label: "Notifications" },
-  { href: "/dashboard/preferences", label: "Preferences" },
-  { href: "/dashboard/account", label: "Account" },
+type Place = { href: string; label: string; icon: NavIcon };
+const NAV: Place[] = [
+  { href: "/dashboard", label: "Overview", icon: "home" },
+  { href: "/dashboard/follows", label: "Following", icon: "star" },
+  { href: "/dashboard/donations", label: "Donations", icon: "heart" },
+  { href: "/dashboard/notifications", label: "Notifications", icon: "bell" },
+  { href: "/dashboard/preferences", label: "Preferences", icon: "settings" },
+  { href: "/dashboard/account", label: "Account", icon: "user" },
+];
+const DOCK: Place[] = [
+  { href: "/dashboard", label: "Overview", icon: "home" },
+  { href: "/dashboard/donations", label: "Donations", icon: "heart" },
+  { href: "/dashboard/notifications", label: "Updates", icon: "bell" },
+];
+const GROUPS: MenuGroup[] = [
+  { title: "Your account", tone: "blue", items: NAV },
+  {
+    title: "Sarah’s Foundation",
+    tone: "gold",
+    items: [
+      { href: "/projects", label: "Find a project", icon: "folder" },
+      { href: "/#sponsor", label: "Give again", icon: "heart" },
+      { href: "/transparency", label: "Where money goes", icon: "wallet" },
+      { href: "/", label: "Website", icon: "globe" },
+    ],
+  },
 ];
 
+const Root = styled.div`
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--am-bg-soft);
+  color: var(--am-ink);
+  ${dawnGlow}
+  ${amMedia.lg} {
+    overflow-x: visible;
+    background: none;
+  }
+`;
+
+const Phone = styled.div`
+  display: contents;
+  ${amMedia.lg} {
+    display: none;
+  }
+`;
+
 const Wrap = styled.div`
+  width: 100%;
   max-width: 1180px;
   margin: 0 auto;
-  padding: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-  width: 100%;
-  overflow-x: clip;
 
-  ${amMedia.md} {
-    padding: 2rem 1.5rem 4rem;
+  ${amMedia.lg} {
+    display: grid;
     grid-template-columns: 240px minmax(0, 1fr);
     gap: 2.25rem;
-    overflow-x: visible;
-  }
-`;
-
-/* ---------------- Mobile top bar + slide-out sidebar ---------------- */
-
-const MobileBar = styled.header`
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.65rem 0.9rem;
-  background: ${({ theme }) => theme.gradients.trust};
-  color: #fff;
-  box-shadow: 0 6px 18px rgba(8, 23, 53, 0.14);
-  width: 100%;
-  box-sizing: border-box;
-
-  ${amMedia.md} {
-    display: none;
-  }
-`;
-
-const MobileTitleGroup = styled.div`
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-
-  small {
-    font-size: 0.68rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: ${({ theme }) => theme.colors.hopeGold};
-    font-weight: 700;
-    line-height: 1;
-  }
-
-  h2 {
-    font-family: ${({ theme }) => theme.font.heading};
-    font-size: 1rem;
-    margin: 0.2rem 0 0;
-    color: #fff;
-    font-weight: 700;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-`;
-
-const Burger = styled.button`
-  appearance: none;
-  display: inline-grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #fff;
-  cursor: pointer;
-  flex: 0 0 auto;
-
-  span,
-  span::before,
-  span::after {
-    content: "";
-    display: block;
-    width: 18px;
-    height: 2px;
-    border-radius: 2px;
-    background: #fff;
-    position: relative;
-  }
-  span::before {
-    position: absolute;
-    top: -6px;
-  }
-  span::after {
-    position: absolute;
-    top: 6px;
-  }
-
-  &:hover,
-  &:focus-visible {
-    background: rgba(255, 255, 255, 0.18);
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.hopeGold};
-    outline-offset: 2px;
-  }
-`;
-
-const Backdrop = styled.div<{ $open: boolean }>`
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  background: rgba(7, 17, 29, 0.55);
-  backdrop-filter: blur(2px);
-  opacity: ${({ $open }) => ($open ? 1 : 0)};
-  pointer-events: ${({ $open }) => ($open ? "auto" : "none")};
-  transition: opacity 220ms ease;
-
-  ${amMedia.md} {
-    display: none;
-  }
-`;
-
-const Sheet = styled.aside<{ $open: boolean }>`
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  right: 0;
-  width: min(320px, 86vw);
-  z-index: 100;
-  background: ${({ theme }) => theme.gradients.trust};
-  color: #fff;
-  padding: 1.25rem 1.1rem 1.5rem;
-  box-shadow: -12px 0 36px rgba(8, 23, 53, 0.3);
-  transform: translateX(${({ $open }) => ($open ? "0" : "100%")});
-  transition: transform 260ms ${({ theme }) => theme.ease.out};
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-
-  ${amMedia.md} {
-    display: none;
-  }
-`;
-
-const SheetTop = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-
-  h2 {
-    font-family: ${({ theme }) => theme.font.heading};
-    font-size: 1.1rem;
-    margin: 0;
-    color: #fff;
-    font-weight: 700;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-    flex: 1;
-  }
-
-  small {
-    display: block;
-    font-size: 0.68rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: ${({ theme }) => theme.colors.hopeGold};
-    font-weight: 700;
-    margin-bottom: 0.2rem;
-  }
-`;
-
-const Close = styled.button`
-  appearance: none;
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #fff;
-  font-size: 1.1rem;
-  line-height: 1;
-  cursor: pointer;
-  flex: 0 0 auto;
-
-  &:hover,
-  &:focus-visible {
-    background: rgba(255, 255, 255, 0.18);
-  }
-`;
-
-const SheetNav = styled.nav`
-  display: grid;
-  gap: 0.3rem;
-  margin-top: 1rem;
-`;
-
-const SheetLink = styled(NextLink)<{ $active: boolean }>`
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: 12px;
-  font-size: 0.95rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: background 160ms ease, color 160ms ease;
-
-  background: ${({ $active }) =>
-    $active
-      ? "linear-gradient(135deg, #F7B733 0%, #F28C28 100%)"
-      : "rgba(255, 255, 255, 0.06)"};
-  color: ${({ $active }) => ($active ? "#1a0f00" : "#fff")};
-  border: 1px solid
-    ${({ $active }) => ($active ? "transparent" : "rgba(255, 255, 255, 0.1)")};
-
-  &:hover,
-  &:focus-visible {
-    background: ${({ $active }) =>
-      $active
-        ? "linear-gradient(135deg, #F7B733 0%, #F28C28 100%)"
-        : "rgba(255, 255, 255, 0.14)"};
-  }
-`;
-
-const SheetSignOut = styled.button`
-  margin-top: auto;
-  padding-top: 1rem;
-  appearance: none;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: #fff;
-  text-align: left;
-  font-size: 0.92rem;
-  font-weight: 600;
-
-  span {
-    display: block;
-    padding: 0.75rem 0.9rem;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-  }
-
-  &:hover span,
-  &:focus-visible span {
-    background: rgba(255, 255, 255, 0.14);
+    padding: 2rem 1.5rem 4rem;
   }
 `;
 
@@ -288,7 +90,7 @@ const SheetSignOut = styled.button`
 const Aside = styled.aside`
   display: none;
 
-  ${amMedia.md} {
+  ${amMedia.lg} {
     display: block;
     background: #fff;
     border: 1px solid ${({ theme }) => theme.colors.border};
@@ -363,12 +165,8 @@ const NavLink = styled(NextLink)<{ $active: boolean }>`
 `;
 
 const MainCol = styled.main`
-  min-width: 0;
-  padding: 0.9rem 0.9rem 2rem;
-  box-sizing: border-box;
-  width: 100%;
-
-  ${amMedia.md} {
+  ${phonePage}
+  ${amMedia.lg} {
     padding: 0;
   }
 `;
@@ -402,8 +200,25 @@ export function DashboardShell({ me, children }: { me: Me; children: React.React
   const isActive = (href: string) =>
     href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
 
-  const activeLabel =
-    [...NAV].reverse().find((n) => isActive(n.href))?.label ?? "Dashboard";
+  const place = NAV.find((n) => isActive(n.href));
+  const inDock = DOCK.find((n) => n.href === place?.href)?.href ?? null;
+
+  // The dock shows how many updates are unread. Opening a page may change it.
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    let live = true;
+    const read = () =>
+      api<{ unread_notifications: number }>("/me/dashboard").then(
+        (d) => live && setUnread(d.unread_notifications),
+        () => {},
+      );
+    void read();
+    window.addEventListener(UPDATES_READ, read);
+    return () => {
+      live = false;
+      window.removeEventListener(UPDATES_READ, read);
+    };
+  }, [pathname]);
 
   const signOut = useCallback(async () => {
     try {
@@ -413,92 +228,13 @@ export function DashboardShell({ me, children }: { me: Me; children: React.React
     }
   }, [router]);
 
-  // Close on route change.
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
-
-  // Lock body scroll + Escape to close.
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   return (
     <ToastProvider>
-      <Wrap>
-        <MobileBar>
-          <MobileTitleGroup>
-            <small>Your dashboard</small>
-            <h2>{activeLabel}</h2>
-          </MobileTitleGroup>
-          <Burger
-            type="button"
-            aria-label="Open menu"
-            aria-expanded={open}
-            aria-controls="dashboard-sheet"
-            onClick={() => setOpen(true)}
-          >
-            <span />
-          </Burger>
-        </MobileBar>
-
-        <Backdrop $open={open} onClick={() => setOpen(false)} aria-hidden={!open} />
-
-        <Sheet
-          id="dashboard-sheet"
-          $open={open}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Dashboard menu"
-          aria-hidden={!open}
-        >
-          <SheetTop>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <small>Signed in</small>
-              <h2>{me.user?.display_name ?? "Dashboard"}</h2>
-            </div>
-            <Close
-              type="button"
-              aria-label="Close menu"
-              onClick={() => setOpen(false)}
-            >
-              ✕
-            </Close>
-          </SheetTop>
-
-          <SheetNav aria-label="Dashboard">
-            {NAV.map((n) => (
-              <SheetLink
-                key={n.href}
-                href={n.href}
-                $active={isActive(n.href)}
-                onClick={() => setOpen(false)}
-                tabIndex={open ? 0 : -1}
-              >
-                {n.label}
-              </SheetLink>
-            ))}
-          </SheetNav>
-
-          <SheetSignOut
-            type="button"
-            onClick={signOut}
-            tabIndex={open ? 0 : -1}
-          >
-            <span>Sign out</span>
-          </SheetSignOut>
-        </Sheet>
-
+      <Root className="am-light">
+        <Phone>
+          <TopBar title={place?.label ?? "Your account"} back={null} />
+        </Phone>
+        <Wrap>
         <Aside aria-label="Dashboard">
           <AsideHeader>
             <h2>{me.user?.display_name ?? "Dashboard"}</h2>
@@ -521,7 +257,28 @@ export function DashboardShell({ me, children }: { me: Me; children: React.React
         </Aside>
 
         <MainCol>{children}</MainCol>
-      </Wrap>
+        </Wrap>
+        <Phone>
+          <BottomTabBar
+            label="Dashboard"
+            tabs={DOCK.map((t) => (t.icon === "bell" ? { ...t, badge: unread, badgeLabel: "unread" } : t))}
+            activeHref={inDock}
+            onMoreClick={() => setOpen(true)}
+            moreActive={!inDock}
+            menuOpen={open}
+          />
+        </Phone>
+        <MenuSheet open={open} onClose={() => setOpen(false)} groups={GROUPS} current={place?.href}>
+          <MenuAccount
+            name={me.user?.display_name ?? "Supporter"}
+            lines={[me.user?.email ?? "Supporter"]}
+            onSignOut={() => {
+              setOpen(false);
+              void signOut();
+            }}
+          />
+        </MenuSheet>
+      </Root>
     </ToastProvider>
   );
 }

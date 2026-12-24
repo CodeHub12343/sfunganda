@@ -22,6 +22,10 @@ const Stack = styled.div`
   z-index: ${({ theme }) => theme.z.sticky};
   right: 1rem;
   bottom: 1rem;
+  /* Above the dock, in the areas that have one. */
+  @media (max-width: 1023px) {
+    bottom: calc(var(--am-above-dock, 1rem) + 4px);
+  }
   display: flex;
   flex-direction: column;
   gap: 0.6rem;

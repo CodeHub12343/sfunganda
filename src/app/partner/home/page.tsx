@@ -161,7 +161,7 @@ export default function OurHome() {
                     ? "You have given permission. The foundation decides when to publish your page."
                     : "Your home is not shown in the public lineup."}
               </Muted>
-              {home.listing.slug && <Link href={`/lineup/${home.listing.slug}`}>See your page</Link>}
+              {home.listing.slug && <Link href={`/lineup/${home.listing.slug}`} style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>See your page</Link>}
               <div>
                 <Button
                   variant="secondary"

@@ -140,7 +140,7 @@ const HeaderText = styled.div`
 `;
 
 const Eyebrow = styled.div`
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.sunriseOrange};
@@ -229,7 +229,6 @@ const Meta = styled.div`
 `;
 
 const Name = styled(Link)`
-  display: block;
   color: ${({ theme }) => theme.colors.trustBlue};
   font-family: ${({ theme }) => theme.font.heading};
   font-weight: 700;
@@ -238,7 +237,9 @@ const Name = styled(Link)`
   text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 
   &:hover {
     text-decoration: underline;

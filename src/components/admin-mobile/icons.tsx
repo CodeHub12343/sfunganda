@@ -74,6 +74,7 @@ const paths: Record<NavIcon, React.ReactNode> = {
       <path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
     </>
   ),
+  message: <path d="M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12zM9 11h7M9 14h4" />,
   share: (
     <>
       <circle cx="6" cy="12" r="3" />
@@ -108,6 +109,39 @@ const paths: Record<NavIcon, React.ReactNode> = {
       <path d="m9 12 2 2 4-4" />
     </>
   ),
+  bell: (
+    <>
+      <path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9" />
+      <path d="M10 20a2.2 2.2 0 0 0 4 0" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 21c0-4 3.3-6.5 7.5-6.5s7.5 2.5 7.5 6.5" />
+    </>
+  ),
+  settings: (
+    <>
+      <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+      <circle cx="16" cy="7" r="2.75" />
+      <circle cx="8" cy="17" r="2.75" />
+    </>
+  ),
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c3 3 3.8 6 3.8 9s-.8 6-3.8 9c-3-3-3.8-6-3.8-9S9 6 12 3" />
+    </>
+  ),
+  sprout: <path d="M12 21v-9m0 0C12 8 9 5.5 4 5.5 4 10 7 12 12 12Zm0-2c0-4 3-6.5 8-6.5 0 5-3 7.5-8 7.5" />,
+  play: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="m10.5 9.5 4 2.5-4 2.5z" />
+    </>
+  ),
+  star: <path d="m12 3.5 2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z" />,
   grid: (
     <>
       <rect x="4" y="4" width="6.5" height="6.5" rx="2" />

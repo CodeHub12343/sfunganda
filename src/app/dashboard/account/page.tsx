@@ -269,7 +269,7 @@ const Header = styled.div`
 `;
 
 const Eyebrow = styled.div`
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.sunriseOrange};
@@ -376,7 +376,7 @@ const Badges = styled.div`
 const Badge = styled.span<{ $tone: "blue" | "green" | "warn" }>`
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;

@@ -27,7 +27,7 @@ function money(cents: number, currency: string): string {
 
 function statusTone(status: string): "success" | "warn" | "muted" {
   const s = status.toLowerCase();
-  if (s.includes("success") || s.includes("completed") || s.includes("received")) return "success";
+  if (s.includes("succe") || s.includes("completed") || s.includes("received")) return "success";
   if (s.includes("pending") || s.includes("process")) return "warn";
   return "muted";
 }
@@ -292,7 +292,7 @@ const HeaderText = styled.div`
 `;
 
 const Eyebrow = styled.div`
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.sunriseOrange};
@@ -466,7 +466,7 @@ const Chip = styled.span`
   background: rgba(242, 140, 40, 0.1);
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -481,9 +481,11 @@ const RowAmount = styled.div`
 `;
 
 const StatusBadge = styled.span<{ $tone: "success" | "warn" | "muted" }>`
+  justify-self: start;
+  width: fit-content;
   padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 600;
   text-transform: capitalize;
 

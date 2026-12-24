@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
 import { api, ApiClientError } from "@/lib/api";
+import { UPDATES_READ } from "../events";
 import { ErrorState, LoadingState } from "@/components/ui/States";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +58,7 @@ export default function NotificationsPage() {
     setMarking(true);
     try {
       await api("/me/notifications/mark-read", { json: { all: true } });
+      window.dispatchEvent(new Event(UPDATES_READ));
       void load();
     } finally {
       setMarking(false);
@@ -169,7 +171,7 @@ const HeaderText = styled.div`
 `;
 
 const Eyebrow = styled.div`
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.sunriseOrange};
@@ -219,7 +221,8 @@ const Dot = styled.span`
 const MarkBtn = styled.button`
   appearance: none;
   cursor: pointer;
-  padding: 0.5rem 0.95rem;
+  min-height: 44px;
+  padding: 0.5rem 1.1rem;
   border-radius: 999px;
   font-size: 0.85rem;
   font-weight: 600;
@@ -253,7 +256,8 @@ const FilterTab = styled.button<{ $active: boolean }>`
   appearance: none;
   border: none;
   cursor: pointer;
-  padding: 0.45rem 1rem;
+  min-height: 40px;
+  padding: 0.45rem 1.1rem;
   border-radius: 999px;
   font-size: 0.84rem;
   font-weight: 600;
@@ -359,7 +363,7 @@ const Topic = styled.div`
   border-radius: 999px;
   background: rgba(16, 61, 122, 0.06);
   color: ${({ theme }) => theme.colors.trustBlue};
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: capitalize;

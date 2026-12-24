@@ -103,6 +103,13 @@ const Back = styled(Link)`
   font-size: 14px;
   color: var(--am-ink-muted);
 `;
+/** On phones the bar at the top has the way back. */
+const WideBack = styled(Back)`
+  display: none;
+  ${amMedia.lg} {
+    display: inline-flex;
+  }
+`;
 
 type Answers = Record<MoneyField | "children_supported" | "progress" | "problems", string>;
 const MONEY = [...INCOME_FIELDS, ...COST_FIELDS];
@@ -160,7 +167,7 @@ export default function ReportPage({ params }: { params: Promise<{ period: strin
   const editable = !report || report.status === "draft" || report.status === "changes_requested";
   return (
     <Page>
-      <Back href="/partner/reports">← All reports</Back>
+      <WideBack href="/partner/reports">← All reports</WideBack>
       <Row>
         <Title>{month(period)}</Title>
         {report && <Badge tone={REPORT_LABEL[report.status].tone}>{REPORT_LABEL[report.status].label}</Badge>}
