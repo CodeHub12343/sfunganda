@@ -150,6 +150,19 @@ The reserve size, contribution share and definition of surplus are settings with
 
 **Done when:** tests cover a partner just above, at and below the reserve. Every contribution can be traced from giver to receiver.
 
+**Built 24 December 2026, switched off.** The switch is `PAY_FORWARD_LEGAL_SIGNOFF` on the server, separate from the one for funding. Set it to `true` only when the advice in section 6 is on file.
+
+**How it works**
+- Staff pages: `/admin/pay-forward`. Home page: `/partner/give-back`.
+- The rules (reserve, meaning of surplus, share, months reviewed, how long a home gives, and the fund) start empty. A founder or director enters them and a different one confirms them. Nothing can be reviewed before that.
+- A review uses approved monthly reports in a row, and a reserve that staff saw on a bank statement. A second person approves it.
+- A gift can never be more than the agreed share of the surplus, or more than the reserve can spare. A month's surplus can be shared only once.
+- A home that is late with reports or repayments, or paused, is not asked.
+- The home must agree to each gift, and may say no. James's letter calls the contribution a contractual duty, so the lawyer must say whether it may be binding. This version does not enforce it.
+- Reviews are in the home's currency. The money is recorded in the foundation's currency when it arrives, so no exchange rate is guessed.
+- The receiving home must be on the public lineup. The money is held in its own ledger account until it is passed on, and the fund cannot be used for lending.
+- The system never sends money.
+
 ### Phase 6: Global impact dashboard and map
 
 **Part 1 built 24 December 2026** (`/impact`): homes in the programme, children, countries, homes waiting for funding, the world map and success stories. Not live until Phase 0 is done.

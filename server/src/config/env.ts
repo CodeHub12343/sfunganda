@@ -176,6 +176,8 @@ const EnvSchema = z.object({
   // Legal switch. Until a qualified adviser has approved the lending model,
   // no agreement can be offered or signed and no funding money can move.
   FUNDING_LEGAL_SIGNOFF: boolish.default(false),
+  // The same for homes giving part of their surplus to the next home.
+  PAY_FORWARD_LEGAL_SIGNOFF: boolish.default(false),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

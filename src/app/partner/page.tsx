@@ -90,6 +90,11 @@ export default function Overview() {
           <More href="/partner/funding">Read it and decide</More>
         </Banner>
       )}
+      {data.gift_to_decide && (
+        <Banner tone="info" title="You could help another home">
+          <More href="/partner/give-back">See how, and decide</More>
+        </Banner>
+      )}
       {answered.length > 0 && (
         <Banner tone="info" title="You have a reply">
           <More href="/partner/help">Read it in Help</More>
@@ -138,6 +143,12 @@ export default function Overview() {
               Funding and repayments <More href="/partner/funding">Open</More>
             </H2>
             <Muted>Your agreement, the money you received, what is left to repay, and how to ask for a pause.</Muted>
+          </Card>
+          <Card padding="md">
+            <H2>
+              Helping the next home <More href="/partner/give-back">Open</More>
+            </H2>
+            <Muted>When your home is safely self-sustaining, it can help another. It is always your choice.</Muted>
           </Card>
           {reports[0] && (
             <Card padding="md">

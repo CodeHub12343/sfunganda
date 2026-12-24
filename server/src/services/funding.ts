@@ -10,6 +10,7 @@ import {
   OrphanageApplication,
   Partner,
   PartnerMilestone,
+  PayForwardRulesModel,
   type FinancialTransactionDoc,
   type FundingAgreementDoc,
   type FundingMovementDoc,
@@ -56,7 +57,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const same = (a: Id | null | undefined, b: string) => a?.toString() === b;
 const accountOf = (a: { _id: Id }) => `${PARTNER_LOAN_PREFIX}${a._id.toString()}`;
 
-async function inTransaction<T>(run: (s: Session) => Promise<T>): Promise<T> {
+export async function inTransaction<T>(run: (s: Session) => Promise<T>): Promise<T> {
   const session = await mongoose.startSession();
   try {
     return (await session.withTransaction(() => run(session))) as T;
@@ -113,6 +114,27 @@ const recorded = (ms: FundingMovementDoc[], kind: "release" | "repayment") =>
 
 const pausedUntil = (a: FundingAgreementDoc): string | null =>
   a.pauses.filter((p) => p.status === "granted").at(-1)?.until ?? null;
+
+/** Why a home should not be giving money away right now. */
+export async function repaymentTrouble(home: PartnerDoc): Promise<"late" | "paused" | null> {
+  const [agreements, movements] = await Promise.all([
+    FundingAgreement.find({ partner_id: home._id, status: "active" }).lean<FundingAgreementDoc[]>(),
+    FundingMovement.find({ partner_id: home._id, status: "recorded" }).lean<FundingMovementDoc[]>(),
+  ]);
+  for (const a of agreements) {
+    const until = pausedUntil(a);
+    if ((until && until > today()) || a.pauses.some((p) => p.status === "requested")) return "paused";
+    const mine = movements.filter((m) => m.agreement_id.equals(a._id));
+    const plan = installments(a.schedule, recorded(mine, "repayment"), await ledgerBalance(a), until);
+    if (plan.some((p) => p.status === "late")) return "late";
+  }
+  return null;
+}
+
+/** Money given for the next home is never lent out. */
+async function payForwardFunds(organization_id: Id): Promise<Id[]> {
+  return PayForwardRulesModel.distinct("fund_id", { organization_id });
+}
 
 /* ───────────────────────── Views ───────────────────────── */
 
@@ -213,7 +235,12 @@ export async function staffFunding(actor: Actor, home_id: string) {
   const [data, milestones, funds] = await Promise.all([
     fundingOf(home, actor),
     PartnerMilestone.find({ partner_id: home._id }).select("title status").sort({ due_on: 1 }).lean(),
-    Fund.find({ organization_id: home.organization_id, base_currency: env.BASE_CURRENCY, ...FUNDS })
+    Fund.find({
+      _id: { $nin: await payForwardFunds(home.organization_id) },
+      organization_id: home.organization_id,
+      base_currency: env.BASE_CURRENCY,
+      ...FUNDS,
+    })
       .select("code name balance_cents restriction")
       .lean<FundDoc[]>(),
   ]);
@@ -307,7 +334,10 @@ async function checkReferences(home: PartnerDoc, body: AgreementBody): Promise<v
     }),
     PartnerMilestone.countDocuments({ _id: { $in: wanted }, partner_id: home._id }),
   ]);
-  if (!fund) throw new AppError("bad_request", "choose a fund that can be used for this");
+  const kept = await payForwardFunds(home.organization_id);
+  if (!fund || kept.some((id) => same(id, body.fund_id))) {
+    throw new AppError("bad_request", "choose a fund that can be used for this");
+  }
   if (found !== wanted.length) throw new AppError("bad_request", "a milestone does not belong to this home");
 }
 
@@ -652,9 +682,9 @@ async function lockAndCheck(a: FundingAgreementDoc, session: Session): Promise<n
   return balance;
 }
 
-async function post(
+export async function post(
   who: Person,
-  a: FundingAgreementDoc,
+  a: Pick<FundingAgreementDoc, "organization_id" | "currency">,
   tx: Pick<FinancialTransactionDoc, "lines" | "memo" | "occurred_on"> & Partial<FinancialTransactionDoc>,
   session: Session
 ): Promise<FinancialTransactionDoc> {

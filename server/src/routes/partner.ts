@@ -13,6 +13,8 @@ import {
   requestBody,
 } from "@shared/schemas/partners.js";
 import { reasonBody, repaymentBody, signBody } from "@shared/schemas/funding.js";
+import { acceptBody } from "@shared/schemas/payForward.js";
+import * as pay from "@/services/payForward.js";
 import * as funding from "@/services/funding.js";
 import * as partners from "@/services/partners.js";
 import { AppError } from "@/util/errors.js";
@@ -122,5 +124,23 @@ router.post("/funding/:id/payments", ...fundingChange((who, req) =>
   funding.reportPayment(who, param(req, "id"), parseBody(repaymentBody, req.body))));
 router.post("/funding/:id/pause", ...fundingChange((who, req) =>
   funding.askForPause(who, param(req, "id"), parseBody(reasonBody, req.body).reason)));
+
+const giftChange = (run: (who: partners.Person, req: Request) => Promise<unknown>) => [
+  writeLimiter,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { actor, primary_role } = auth(req);
+    await run({ actor, primary_role, ctx: requestCtx(req) }, req);
+    res.json({ data: await pay.partnerPayForward(actor) });
+  }),
+];
+router.get("/give-back", asyncHandler(async (req, res) => {
+  res.json({ data: await pay.partnerPayForward(auth(req).actor) });
+}));
+router.post("/give-back/:id/accept", ...giftChange((who, req) => {
+  parseBody(acceptBody, req.body);
+  return pay.acceptGift(who, param(req, "id"));
+}));
+router.post("/give-back/:id/decline", ...giftChange((who, req) =>
+  pay.declineGift(who, param(req, "id"), parseBody(reasonBody, req.body).reason)));
 
 export default router;

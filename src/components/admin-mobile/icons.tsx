@@ -42,6 +42,7 @@ const paths: Record<NavIcon, React.ReactNode> = {
       <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
     </>
   ),
+  heart: <path d="M12 20s-8-4.9-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6.1-8 11-8 11z" />,
   wallet: (
     <>
       <path d="M3 7a2 2 0 0 1 2-2h12l2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />

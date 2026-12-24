@@ -81,6 +81,7 @@ export type Dashboard = {
   requests: HelpRequest[];
   achievements: Achievement[];
   agreement_to_sign: boolean;
+  gift_to_decide: boolean;
 };
 
 type Label = { label: string; tone: BadgeTone };

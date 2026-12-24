@@ -7,6 +7,7 @@ import {
   PartnerAchievement,
   PartnerMilestone,
   PartnerReport,
+  PayForwardContribution,
   RoleAssignment,
   User,
   type AssistanceRequestDoc,
@@ -190,14 +191,14 @@ const achievementView = (a: PartnerAchievementDoc) => ({
 const waitingForHome = (r: { status: string } | undefined) =>
   !r || r.status === "draft" || r.status === "changes_requested";
 
-const overduePeriods = (home: PartnerDoc, reports: { period: string; status: string }[]): string[] =>
+export const overduePeriods = (home: PartnerDoc, reports: { period: string; status: string }[]): string[] =>
   periodsSince(home.first_period).filter(
     (p) => isPastDue(p) && waitingForHome(reports.find((r) => r.period === p))
   );
 
 async function records(home: PartnerDoc, staff: boolean) {
   const mine = { partner_id: home._id };
-  const [reports, milestones, requests, achievements, application, toSign] = await Promise.all([
+  const [reports, milestones, requests, achievements, application, toSign, gift] = await Promise.all([
     PartnerReport.find(mine).sort({ period: -1 }).lean<PartnerReportDoc[]>(),
     PartnerMilestone.find(mine).sort({ due_on: 1, created_at: 1 }).lean<PartnerMilestoneDoc[]>(),
     AssistanceRequest.find(mine).sort({ closed: 1, updated_at: -1 }).limit(100).lean<AssistanceRequestDoc[]>(),
@@ -206,6 +207,7 @@ async function records(home: PartnerDoc, staff: boolean) {
       .select("agreement.consents_to_public_listing public_listing public_slug")
       .lean<OrphanageApplicationDoc | null>(),
     FundingAgreement.exists({ ...mine, status: "offered" }),
+    PayForwardContribution.exists({ ...mine, status: "approved" }),
   ]);
   // A home's unsent draft is its own business until it is sent.
   const seen = staff ? reports.filter((r) => r.status !== "draft") : reports;
@@ -234,6 +236,7 @@ async function records(home: PartnerDoc, staff: boolean) {
     requests: requests.map((r) => requestView(r, staff)),
     achievements: achievements.map(achievementView),
     agreement_to_sign: toSign !== null,
+    gift_to_decide: gift !== null,
   };
 }
 

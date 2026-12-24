@@ -172,7 +172,8 @@ export default function PartnerHome({ params }: { params: Promise<{ id: string }
         <Muted>
           {[home.region, home.country].filter(Boolean).join(", ")}
           {home.children_supported != null && ` · ${home.children_supported} children`} ·{" "}
-          <Link href={`/admin/applications/${data.application_id}`}>Application</Link> · <Link href={`/admin/funding/${id}`}>Funding</Link>
+          <Link href={`/admin/applications/${data.application_id}`}>Application</Link> · <Link href={`/admin/funding/${id}`}>Funding</Link> ·{" "}
+          <Link href={`/admin/pay-forward/${id}`}>Pay it forward</Link>
         </Muted>
       </div>
       {home.status === "active" && data.overdue.length > 0 && (
