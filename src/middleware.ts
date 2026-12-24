@@ -55,7 +55,6 @@ function buildCsp(nonce: string): string {
     "'self'",
     "data:",
     "blob:",
-    "https://images.unsplash.com",
     "https://tile.openstreetmap.org",
     "https://*.tile.openstreetmap.org",
     ...mediaHosts,

@@ -61,7 +61,7 @@ const securityHeaders = [
       "script-src 'self' https://js.stripe.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' data: https://fonts.gstatic.com",
-      ["img-src 'self' data: blob: https://images.unsplash.com", ...R2_MEDIA_HOSTS].join(" "),
+      ["img-src 'self' data: blob:", ...R2_MEDIA_HOSTS].join(" "),
       ["media-src 'self' blob:", ...R2_MEDIA_HOSTS].join(" "),
       ["connect-src 'self' https://api.stripe.com", ...R2_MEDIA_HOSTS].join(" "),
       "frame-src https://js.stripe.com https://checkout.stripe.com",
@@ -87,7 +87,6 @@ const nextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
-      { protocol: "https", hostname: "images.unsplash.com" },
       // Public R2 derivatives — host comes from env so staging and prod use
       // different buckets without a code change. The regex form supports an
       // r2.dev subdomain in dev and a custom hostname in production.

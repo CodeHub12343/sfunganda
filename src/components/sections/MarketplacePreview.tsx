@@ -91,10 +91,10 @@ export function MarketplacePreview() {
       <Container>
         <Head>
           <SectionLabel>Shop with Purpose</SectionLabel>
-          <h2>Every purchase changes a life.</h2>
+          <h2>A shop that helps us earn our own income.</h2>
           <p>
-            Discover authentic Ugandan products — from freshly roasted coffee to handwoven crafts.
-            Every sale directly funds the children&rsquo;s care, education, and future.
+            The marketplace is one of the ways we are working towards supporting the home
+            without relying only on donations. Products appear here as they are approved.
           </p>
         </Head>
 

@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Container, Section } from "@/components/ui/Container";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { Reveal, RevealGroup, revealItem } from "@/components/ui/Reveal";
-import { featuredStories as fallbackStories, type ProgrammeStory } from "@/data/content";
+import type { ProgrammeStory } from "@/data/content";
 import { media } from "@/styles/theme";
 
 // D10: no stock photographs of identifiable children paired with invented
@@ -99,27 +99,25 @@ const Body = styled.p`
   border-top: 1px solid rgba(255, 255, 255, 0.25);
 `;
 
-export function FeaturedStories({ stories = fallbackStories }: { stories?: ProgrammeStory[] } = {}) {
-  const featuredStories = stories;
+export function FeaturedStories({ stories }: { stories: ProgrammeStory[] }) {
   return (
     <Section id="stories">
       <Container $wide>
         <Head>
           <Reveal>
             <SectionLabel>Our work in Uganda</SectionLabel>
-            <h2>Programmes, not profiles.</h2>
+            <h2>Updates from our work.</h2>
           </Reveal>
           <Reveal delay={0.1}>
             <p>
-              We don&apos;t publish photographs or named stories of the children
-              in our care. These are the programmes your gift supports — the
-              daily reality for every child at Sarah&apos;s Foundation.
+              Each update is approved by a director before it is published. We
+              don&apos;t name or show the children in our care.
             </p>
           </Reveal>
         </Head>
 
         <Grid stagger={0.12}>
-          {featuredStories.map((s) => (
+          {stories.map((s) => (
             <Card
               key={s.id}
               $tone={s.tone}

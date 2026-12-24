@@ -393,9 +393,11 @@ export function getProvider(): DraftingProvider {
   if (override) return override;
   if (cached) return cached;
   const choice = (env.AI_PROVIDER ?? "").toLowerCase();
-  if (choice === "disabled") {
+  // The mock only echoes text back, so it must never answer staff on the live site.
+  const wouldMock = choice === "mock" || (!env.ANTHROPIC_API_KEY && choice !== "anthropic");
+  if (choice === "disabled" || (wouldMock && env.NODE_ENV === "production")) {
     cached = new DisabledProvider();
-  } else if (choice === "mock" || (!env.ANTHROPIC_API_KEY && choice !== "anthropic")) {
+  } else if (wouldMock) {
     cached = new MockProvider();
     if (!env.ANTHROPIC_API_KEY && choice !== "mock") {
       log.warn({ choice }, "ai.falling_back_to_mock_no_api_key");

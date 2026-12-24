@@ -67,7 +67,6 @@ export const exploreMenu: ExploreGroup[] = [
     items: [
       { label: "Projects", href: "/projects", blurb: "Active builds and funding goals." },
       { label: "Communities", href: "/communities", blurb: "Where the children live and grow." },
-      { label: "Activities", href: "/activities", blurb: "The weekly rhythms that make a home." },
       { label: "Impact", href: "/impact", blurb: "Our homes on a world map, in real numbers." },
       { label: "Accomplishments", href: "/accomplishments", blurb: "Milestones already delivered." },
       { label: "Businesses", href: "/businesses", blurb: "Partner enterprises funding the home." },
@@ -86,7 +85,7 @@ export const exploreMenu: ExploreGroup[] = [
   {
     title: "Media",
     items: [
-      { label: "Stories", href: "/#stories", blurb: "Approved updates from the field." },
+      { label: "Stories", href: "/accomplishments", blurb: "Approved updates from the field." },
       { label: "Gallery", href: "/gallery", blurb: "Photos from the field." },
       { label: "Videos", href: "/videos", blurb: "Updates from Leon and the team." },
     ],
@@ -102,7 +101,7 @@ export const exploreMenu: ExploreGroup[] = [
     title: "Trust",
     items: [
       { label: "Transparency Center", href: "/transparency", blurb: "Every gift, accounted for." },
-      { label: "Reports", href: "/reports", blurb: "Quarterly reporting and audits." },
+      { label: "Reports", href: "/reports", blurb: "Our published reports." },
       { label: "Safeguarding", href: "/safeguarding", blurb: "How we protect every child." },
       { label: "Join as a supporter", href: "/supporters/signup", blurb: "Follow projects and save receipts." },
     ],
@@ -274,14 +273,6 @@ export const regions: Region[] = [
   },
 ];
 
-export type ImageAsset = {
-  src: string;
-  alt: string;
-  credit: string;
-  source: string;
-  position?: string;
-};
-
 export type ProgrammeStory = {
   id: string;
   title: string;
@@ -290,40 +281,6 @@ export type ProgrammeStory = {
   tag: string;
   tone: "gold" | "green" | "blue";
 };
-
-// D10: no stock photographs of identifiable children paired with invented
-// names, ages, or first-person quotes. These are programme-level descriptions
-// of the work Sarah's Foundation does in Uganda. Real stories, with verified
-// consent and non-identifying imagery, replace this in Phase 3.
-export const featuredStories: ProgrammeStory[] = [
-  {
-    id: "care",
-    title: "Daily care & protection",
-    summary:
-      "Every day, more than thirty children receive food, healthcare, and a safe place to sleep.",
-    body: "Three meals a day, medical care when it's needed, counselling, and a loving household — the foundation of everything else we do.",
-    tag: "Care & Protection",
-    tone: "gold",
-  },
-  {
-    id: "siblings",
-    title: "Keeping siblings together",
-    summary:
-      "When a family is on the brink of separation, we work to keep brothers and sisters under the same roof.",
-    body: "Sibling bonds are often all a child has left. Our programme prioritises keeping siblings together — a decision that shapes the rest of their lives.",
-    tag: "A Permanent Home",
-    tone: "green",
-  },
-  {
-    id: "education",
-    title: "School, every term",
-    summary:
-      "Tuition, books, uniforms, and the mentoring that keeps a child learning.",
-    body: "Education is where the cycle of poverty breaks. We cover fees and materials, and pair each student with a mentor — including older children who were sponsored themselves.",
-    tag: "Education & Skills",
-    tone: "blue",
-  },
-];
 
 export type Orphanage = {
   id: string;
@@ -334,7 +291,6 @@ export type Orphanage = {
   // D7: no `raised` figure until it is backed by a verified ledger (Phase 4).
   // `goal` is the planned, stakeholder-approved funding target only.
   goal: number;
-  image: ImageAsset;
 };
 
 // Reframed as the foundation's concrete funding goals.
@@ -347,13 +303,6 @@ export const orphanages: Orphanage[] = [
       "Legal registration, documentation, and compliance — so we can expand partnerships, increase transparency, and open doors for future support.",
     children: 30,
     goal: 1000,
-    image: {
-      src: "https://images.unsplash.com/photo-1606607299522-14b35fc4679c?auto=format&fit=crop&w=1400&q=82",
-      alt: "Paperwork and notes laid out on a wooden table",
-      credit: "Denise Jans",
-      source: "https://unsplash.com/s/photos/write-book",
-      position: "50% 45%",
-    },
   },
   {
     id: "permanent-home",
@@ -363,13 +312,6 @@ export const orphanages: Orphanage[] = [
       "Buying land and securing housing to give the children a safe, stable forever-home where they can grow and flourish.",
     children: 30,
     goal: 15000,
-    image: {
-      src: "https://images.unsplash.com/photo-1548102249-acdce64fffbd?auto=format&fit=crop&w=1400&q=82",
-      alt: "Children running together across open ground",
-      credit: "Seth Doyle",
-      source: "https://unsplash.com/s/photos/african-school-children",
-      position: "50% 48%",
-    },
   },
   {
     id: "daily-care",
@@ -379,13 +321,6 @@ export const orphanages: Orphanage[] = [
       "Food, school fees, medical care, clothing, and everyday essentials for more than 30 children throughout the year.",
     children: 30,
     goal: 9000,
-    image: {
-      src: "https://images.unsplash.com/photo-1705475388190-775066fd69a5?auto=format&fit=crop&w=1400&q=82",
-      alt: "A variety of beans and cereals arranged in trays",
-      credit: "Yoav Farhi",
-      source: "https://unsplash.com/s/photos/pulses",
-      position: "50% 50%",
-    },
   },
 ];
 
@@ -405,7 +340,7 @@ export const sponsorTiers: SponsorTier[] = [
   {
     amount: 50,
     title: "Care & Protect",
-    impact: "Medical care, counseling, and a safe bed for a child all year.",
+    impact: "Medical care, counseling, and a safe place to sleep.",
     featured: true,
   },
   {
@@ -416,7 +351,7 @@ export const sponsorTiers: SponsorTier[] = [
   {
     amount: 250,
     title: "Build a Home",
-    impact: "A meaningful share of land and a permanent children's home.",
+    impact: "Towards land and a permanent children's home.",
   },
 ];
 
@@ -444,41 +379,6 @@ export const transparencyDocs: TransparencyDoc[] = [
   { title: "Funding Goals", meta: "Where every gift goes", href: "/#impact" },
   { title: "Safeguarding Policy", meta: "How we protect every child", href: "/safeguarding" },
   { title: "Privacy & Terms", meta: "How we handle your data", href: "/privacy" },
-];
-
-export type Testimonial = {
-  id: string;
-  quote: string;
-  name: string;
-  role: string;
-  tone: "gold" | "green" | "blue";
-};
-
-export const testimonials: Testimonial[] = [
-  {
-    id: "partner",
-    quote:
-      "When I learned what these children were facing, I couldn't look away. Together with Leon, we're building something that lasts.",
-    name: "James Scott Bowser",
-    role: "Owner, Honest Need",
-    tone: "blue",
-  },
-  {
-    id: "director",
-    quote:
-      "Every day these children show me what hope looks like. With this partnership, we can finally give them a permanent home.",
-    name: "Leon",
-    role: "Operations, Sarah's Foundation Uganda",
-    tone: "green",
-  },
-  {
-    id: "beneficiary",
-    quote:
-      "This foundation gave me a home when I had none — food, school, and people who love me. I am living proof.",
-    name: "A child in our care",
-    role: "Sarah's Foundation Uganda",
-    tone: "gold",
-  },
 ];
 
 export const finalCta = {
@@ -592,7 +492,7 @@ export const footer: {
         { label: "Gallery", href: "/gallery" },
         { label: "Videos", href: "/videos" },
         { label: "Our Story", href: "/#story" },
-        { label: "Stories", href: "/#stories" },
+        { label: "Stories", href: "/accomplishments" },
       ],
     },
     {

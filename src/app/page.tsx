@@ -10,13 +10,11 @@ import { OurStory } from "@/components/sections/OurStory";
 import { LatestVideoSlot } from "@/components/sections/LatestVideoSlot";
 import { AreasOfImpact } from "@/components/sections/AreasOfImpact";
 import { ImpactMap } from "@/components/sections/ImpactMap";
-import { FeaturedStories } from "@/components/sections/FeaturedStories";
 import { LiveFeaturedStories } from "@/components/sections/LiveFeaturedStories";
 import { OrphanageHub } from "@/components/sections/OrphanageHub";
 import { SponsorChild } from "@/components/sections/SponsorChild";
 import { Volunteer } from "@/components/sections/Volunteer";
 import { Transparency } from "@/components/sections/Transparency";
-import { Testimonials } from "@/components/sections/Testimonials";
 import { FinalCTA } from "@/components/sections/FinalCTA";
 import { MarketplacePreview } from "@/components/sections/MarketplacePreview";
 import { CycleSection } from "@/components/sections/CycleSection";
@@ -64,7 +62,7 @@ export default function Home() {
         </Suspense>
         <AreasOfImpact />
         <ImpactMap />
-        <Suspense fallback={<FeaturedStories />}>
+        <Suspense fallback={null}>
           <LiveFeaturedStories />
         </Suspense>
         <OrphanageHub />
@@ -74,7 +72,6 @@ export default function Home() {
         <Volunteer />
         <MarketplacePreview />
         <Transparency />
-        <Testimonials />
         <FinalCTA />
       </main>
       <Footer />

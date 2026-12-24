@@ -3,14 +3,6 @@
 import styled from "styled-components";
 import { Container, Section } from "@/components/ui/Container";
 import { SectionLabel } from "@/components/ui/SectionLabel";
-import { BeforeAfterSlider } from "@/components/ui/BeforeAfterSlider";
-
-type Panel = {
-  title: string;
-  caption: string;
-  before: { src: string; alt: string };
-  after: { src: string; alt: string };
-};
 
 export type GalleryPhoto = {
   id: string;
@@ -34,20 +26,6 @@ const Head = styled.header`
     color: ${({ theme }) => theme.colors.inkMuted};
     max-width: 60ch;
     margin: 0 auto;
-  }
-`;
-
-const Grid = styled.div`
-  display: grid;
-  gap: 3rem;
-`;
-
-const PanelWrap = styled.article`
-  h2 {
-    font-family: ${({ theme }) => theme.font.heading};
-    font-size: 1.4rem;
-    color: ${({ theme }) => theme.colors.trustBlue};
-    margin: 0 0 0.75rem;
   }
 `;
 
@@ -80,22 +58,6 @@ const PhotoCard = styled.figure`
   }
 `;
 
-const PhotoHead = styled.div`
-  text-align: center;
-  margin: 3rem auto 1rem;
-  h2 {
-    font-family: ${({ theme }) => theme.font.heading};
-    color: ${({ theme }) => theme.colors.trustBlue};
-    font-size: clamp(1.4rem, 3vw, 2rem);
-    margin: 0 0 0.4rem;
-  }
-  p {
-    color: ${({ theme }) => theme.colors.inkMuted};
-    max-width: 60ch;
-    margin: 0 auto;
-  }
-`;
-
 const EmptyNote = styled.p`
   text-align: center;
   color: ${({ theme }) => theme.colors.inkMuted};
@@ -103,50 +65,25 @@ const EmptyNote = styled.p`
   font-style: italic;
 `;
 
-export function Gallery({
-  panels,
-  photos = [],
-}: {
-  panels: Panel[];
-  photos?: GalleryPhoto[];
-}) {
+export function Gallery({ photos = [] }: { photos?: GalleryPhoto[] }) {
   const visiblePhotos = photos.filter((p) => p.url);
   return (
     <>
       <Head>
         <Container>
-          <SectionLabel>Before and after</SectionLabel>
-          <h1>What changed, drag to see</h1>
+          <SectionLabel>From the field</SectionLabel>
+          <h1>Photo gallery</h1>
           <p>
-            Drag the slider on each image to compare the site before and
-            after. Our safeguarding policy keeps identifiable children out of
-            these frames — the captions tell you what you&apos;re looking at.
+            Photographs from our work, reviewed by our team and published in line
+            with our safeguarding policy.
           </p>
         </Container>
       </Head>
       <Section>
         <Container>
-          <Grid>
-            {panels.map((p) => (
-              <PanelWrap key={p.title}>
-                <h2>{p.title}</h2>
-                <BeforeAfterSlider before={p.before} after={p.after} caption={p.caption} />
-              </PanelWrap>
-            ))}
-          </Grid>
-
-          <PhotoHead>
-            <SectionLabel>From the field</SectionLabel>
-            <h2>Photo library</h2>
-            <p>
-              Photographs uploaded and reviewed by the team — released
-              publicly in line with our safeguarding policy.
-            </p>
-          </PhotoHead>
           {visiblePhotos.length === 0 ? (
             <EmptyNote>
-              No public photos have been published yet. Upload and mark images
-              as public in the admin media library to see them here.
+              No photos have been published yet. Please check back soon.
             </EmptyNote>
           ) : (
             <PhotoGrid>

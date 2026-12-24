@@ -65,9 +65,8 @@ export type TokenExchangeResult = {
 
 // ---- Mock publisher (default when platform credentials are absent) ---------
 //
-// Returns a deterministic external url that captures the input. Used in
-// Phase 12 tests and in dev; also used in production BEFORE the real
-// app is approved so the admin flow is end-to-end testable.
+// Returns a deterministic external url that captures the input. Tests and
+// development only.
 class MockPublisher implements SocialPublisher {
   readonly platform: SocialPlatform;
   readonly configured = true;
@@ -529,6 +528,9 @@ export function getPublisher(platform: SocialPlatform): SocialPublisher {
   if (override && override[platform]) return override[platform]!;
   const real = REAL[platform];
   if (real.configured) return real;
+  // Never pretend to have posted on the live site: an unset platform stays
+  // "not configured" there. The mock below is for development and tests.
+  if (env.NODE_ENV === "production") return real;
   // Fall back to a mock so operator flows (connect, retry, admin status)
   // are usable before the real app approval lands. Keep the mock behind
   // SOCIAL_ENABLED so a prod deploy with unset credentials doesn't start

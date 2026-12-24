@@ -8,8 +8,7 @@ import type { ProgrammeStory } from "@/data/content";
 // director-approved, no beneficiary photos, no full names, non-identifying
 // imagery.
 //
-// If the API is unreachable, we fall through to the programme-level
-// fallback copy — the page still renders.
+// With no approved updates, or if the API is unreachable, the section is hidden.
 // =============================================================================
 
 type PublicAccomplishment = {
@@ -50,7 +49,7 @@ async function fetchRecent(): Promise<PublicAccomplishment[]> {
 
 export async function LiveFeaturedStories() {
   const rows = await fetchRecent();
-  if (rows.length === 0) return <FeaturedStories />;
+  if (rows.length === 0) return null;
 
   const stories: ProgrammeStory[] = rows.map((a, i) => ({
     id: a.public_id,

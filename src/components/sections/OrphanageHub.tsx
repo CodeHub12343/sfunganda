@@ -45,35 +45,14 @@ const Card = styled(motion.article)`
   box-shadow: ${({ theme }) => theme.shadow.soft};
 `;
 
-const Cover = styled.div<{ $src: string; $position?: string }>`
+const Cover = styled.div`
   position: relative;
-  height: 172px;
-  background: ${({ theme }) => theme.colors.foundationGreen};
-  overflow: hidden;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -1px;
-    background-image: url("${({ $src }) => $src}");
-    background-position: ${({ $position }) => $position ?? "50% 50%"};
-    background-size: cover;
-    transform: scale(1.01);
-    transition: transform 700ms ease;
-  }
-
-  ${Card}:hover &::before {
-    transform: scale(1.06);
-  }
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(180deg, rgba(7, 17, 29, 0.12) 0%, rgba(7, 17, 29, 0.05) 42%, rgba(7, 17, 29, 0.72) 100%),
-      linear-gradient(90deg, rgba(30, 93, 53, 0.48), rgba(30, 93, 53, 0.05));
-  }
+  height: 84px;
+  background: linear-gradient(
+    110deg,
+    ${({ theme }) => theme.colors.foundationGreen},
+    ${({ theme }) => theme.colors.trustBlue}
+  );
 `;
 
 const Location = styled.span`
@@ -134,11 +113,10 @@ export function OrphanageHub() {
       <Container $wide>
         <Head>
           <Reveal>
-            <SectionLabel>Orphanage Support Hub</SectionLabel>
-            <h2>Choose a home. Help complete its story.</h2>
+            <SectionLabel>Our funding goals</SectionLabel>
+            <h2>Choose a goal. Help us reach it.</h2>
             <p>
-              Each home has a name, a family, and a funding goal. Follow the
-              progress and see exactly what your gift makes possible.
+              These are the needs we are raising money for in Uganda today.
             </p>
           </Reveal>
         </Head>
@@ -146,7 +124,7 @@ export function OrphanageHub() {
         <Grid>
           {orphanages.map((o) => (
             <Card key={o.id} variants={revealItem} whileHover={{ y: -6 }}>
-              <Cover $src={o.image.src} $position={o.image.position}>
+              <Cover>
                 <Location>
                   <Pin /> {o.location}
                 </Location>

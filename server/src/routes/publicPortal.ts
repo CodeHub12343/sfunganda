@@ -152,7 +152,7 @@ router.get(
 // {active, paused}. Coarse coordinates come from the parent community.
 router.get(
   "/businesses",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const orgId = await primaryOrgId(req);
     const [bizs, comms] = await Promise.all([
       Business.find({
@@ -207,7 +207,7 @@ router.get(
 // report rotates out of the archive).
 router.get(
   "/reports",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const orgId = await primaryOrgId(req);
     const rows = await ImpactReport.find({
       organization_id: orgId,
