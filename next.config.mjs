@@ -37,7 +37,7 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+    value: "camera=(self), microphone=(), geolocation=(), interest-cohort=()",
   },
   // HSTS and upgrade-insecure-requests are production-only. In dev the server
   // is plain HTTP on localhost; HSTS would get cached by the browser and keep

@@ -1,10 +1,14 @@
-import { Router } from "express";
+import express, { Router, type Request } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncHandler, parseBody, tenantOrgId } from "./_shared.js";
 import {
+  MAX_DOCUMENT_BYTES,
   applicationDraftBody,
   applicationStartBody,
+  applicationSubmitBody,
+  documentKind,
   lineupQuery,
+  publicListingBody,
 } from "@shared/schemas/applications.js";
 import {
   findByAccessToken,
@@ -12,12 +16,23 @@ import {
   lineupFilters,
   listPublicLineup,
   saveDraft,
+  setPublicConsent,
   startApplication,
   submissionBlockers,
   submitApplication,
 } from "@/services/applications.js";
-import { VerificationRecord } from "@/models/index.js";
-import { createInquiry, isConfigured } from "@/integrations/persona.js";
+import {
+  captureSource,
+  verificationImageKind,
+  verificationStartBody,
+} from "@shared/schemas/verifications.js";
+import {
+  getApplicantVerification,
+  saveVerificationImage,
+  startVerification,
+  submitVerification,
+} from "@/services/verifications.js";
+import { addDocument, removeDocument } from "@/services/applicationDocuments.js";
 import { AppError } from "@/util/errors.js";
 
 const router = Router();
@@ -40,10 +55,37 @@ const writeLimiter = rateLimit({
 
 const verifyLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: 10,
+  limit: 30,
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+const photoLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 80,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const readPhoto = express.raw({ type: "image/jpeg", limit: "6mb" });
+const readFile = express.raw({ type: "application/octet-stream", limit: MAX_DOCUMENT_BYTES });
+
+async function readBody(
+  parser: express.RequestHandler,
+  req: Request,
+  res: express.Response,
+  what: string
+): Promise<Buffer> {
+  await new Promise<void>((resolve, reject) => {
+    void parser(req, res, (err?: unknown) => (err ? reject(err) : resolve()));
+  }).catch((err: { type?: string }) => {
+    throw err.type === "entity.too.large" ? new AppError("bad_request", `the ${what} is too large`) : err;
+  });
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+    throw new AppError("bad_request", `the ${what} is empty or in the wrong format`);
+  }
+  return req.body;
+}
 
 /**
  * The applicant's bearer token. Sent as `Authorization: Bearer <token>`; it is
@@ -79,6 +121,7 @@ function applicantView(doc: Awaited<ReturnType<typeof findByAccessToken>>) {
     plan: doc.plan,
     agreement: doc.agreement,
     documents: doc.documents.map((d) => ({
+      id: d.id,
       kind: d.kind,
       filename: d.filename,
       byte_size: d.byte_size,
@@ -87,6 +130,7 @@ function applicantView(doc: Awaited<ReturnType<typeof findByAccessToken>>) {
     identity_verified: doc.identity_verified,
     org_verified: doc.org_verified,
     submitted_at: doc.submitted_at,
+    public_slug: doc.public_listing ? doc.public_slug : null,
     // Only applicant-visible events; internal review notes stay internal.
     updates: doc.events
       .filter((e) => e.visible_to_applicant)
@@ -168,41 +212,61 @@ router.post(
   writeLimiter,
   asyncHandler(async (req, res) => {
     const organization_id = tenantOrgId(req);
-    const doc = await submitApplication(organization_id, accessToken(req));
+    const { message } = parseBody(applicationSubmitBody, req.body);
+    const doc = await submitApplication(organization_id, accessToken(req), message);
     res.json({ data: applicantView(doc) });
+  })
+);
+
+router.put(
+  "/me/public-listing",
+  writeLimiter,
+  asyncHandler(async (req, res) => {
+    const { consent } = parseBody(publicListingBody, req.body);
+    const doc = await setPublicConsent(tenantOrgId(req), accessToken(req), consent);
+    res.json({ data: applicantView(doc) });
+  })
+);
+
+/* ───── Documents ───── */
+
+// The file name travels in a header because request URLs are logged.
+router.post(
+  "/me/documents/:kind",
+  photoLimiter,
+  asyncHandler(async (req, res) => {
+    const app = await currentApplication(req);
+    const kind = parseBody(documentKind, req.params.kind);
+    let filename = "document";
+    try {
+      filename = decodeURIComponent(req.header("x-file-name") ?? filename);
+    } catch {
+      /* keep the default */
+    }
+    const body = await readBody(readFile, req, res, "file");
+    res.status(201).json({ data: applicantView(await addDocument(app, { kind, filename, body })) });
+  })
+);
+
+router.delete(
+  "/me/documents/:id",
+  writeLimiter,
+  asyncHandler(async (req, res) => {
+    const app = await currentApplication(req);
+    res.json({ data: applicantView(await removeDocument(app, param(req, "id"))) });
   })
 );
 
 /* ───── Identity verification ───── */
 
+async function currentApplication(req: Request) {
+  return findByAccessToken(tenantOrgId(req), accessToken(req));
+}
+
 router.get(
   "/me/verification",
   asyncHandler(async (req, res) => {
-    const organization_id = tenantOrgId(req);
-    const doc = await findByAccessToken(organization_id, accessToken(req));
-
-    if (!isConfigured()) {
-      res.json({ data: { state: "unconfigured" } });
-      return;
-    }
-    if (doc.identity_verified) {
-      res.json({
-        data: { state: "verified", checked_at: doc.identity_verified_at },
-      });
-      return;
-    }
-    const latest = await VerificationRecord.findOne({ application_id: doc._id })
-      .sort({ started_at: -1 })
-      .lean();
-    res.json({
-      data: latest
-        ? {
-            state: latest.result,
-            inquiry_id: latest.inquiry_id,
-            checked_at: latest.updated_at,
-          }
-        : { state: "not_started" },
-    });
+    res.json({ data: await getApplicantVerification(await currentApplication(req)) });
   })
 );
 
@@ -210,32 +274,32 @@ router.post(
   "/me/verification",
   verifyLimiter,
   asyncHandler(async (req, res) => {
-    const organization_id = tenantOrgId(req);
-    const doc = await findByAccessToken(organization_id, accessToken(req));
-    if (doc.identity_verified) {
-      throw new AppError("conflict", "this representative is already verified");
-    }
+    const app = await currentApplication(req);
+    const body = parseBody(verificationStartBody, req.body);
+    res.status(201).json({ data: await startVerification(app, body) });
+  })
+);
 
-    const rep = doc.representative as Record<string, unknown>;
-    const inquiry = await createInquiry({
-      reference_id: doc.reference,
-      name: typeof rep.full_name === "string" ? rep.full_name : null,
-      email: typeof rep.email === "string" ? rep.email : null,
-    });
+// Raw JPEG bytes. The photo passes through this API instead of a presigned
+// upload so that it is checked and encrypted before anything is stored.
+router.put(
+  "/me/verification/images/:kind",
+  photoLimiter,
+  asyncHandler(async (req, res) => {
+    // Resolve the applicant before reading a multi-megabyte body.
+    const app = await currentApplication(req);
+    const kind = parseBody(verificationImageKind, req.params.kind);
+    const source = parseBody(captureSource, req.query.source);
+    const photo = await readBody(readPhoto, req, res, "photo");
+    res.json({ data: await saveVerificationImage(app, kind, source, photo) });
+  })
+);
 
-    await VerificationRecord.create({
-      organization_id,
-      application_id: doc._id,
-      inquiry_id: inquiry.inquiry_id,
-      template_id: inquiry.template_id,
-      result: "pending",
-      person_name: typeof rep.full_name === "string" ? rep.full_name : null,
-      started_at: new Date(),
-    });
-
-    res.status(201).json({
-      data: { state: "pending", inquiry_id: inquiry.inquiry_id, session_url: inquiry.session_url },
-    });
+router.post(
+  "/me/verification/submit",
+  verifyLimiter,
+  asyncHandler(async (req, res) => {
+    res.json({ data: await submitVerification(await currentApplication(req)) });
   })
 );
 

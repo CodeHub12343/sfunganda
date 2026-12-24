@@ -9,7 +9,10 @@ import { Container } from "@/components/ui/Container";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Textarea, Select, Checkbox } from "@/components/ui/Field";
-import { PersonaVerification } from "@/components/program/PersonaVerification";
+import { IdentityVerification } from "@/components/program/IdentityVerification";
+import { VerificationFlow } from "@/components/program/VerificationFlow";
+import { ApplicationDocuments } from "@/components/program/ApplicationDocuments";
+import { ApplicationStatus } from "@/components/program/ApplicationStatus";
 import {
   clearCredentials,
   getToken,
@@ -17,11 +20,11 @@ import {
   loadVerification,
   saveSections,
   startApplication as startApplicationApi,
-  startVerification,
   submitApplication,
   type ApplicationSections,
   type ApplicationView,
   type VerificationView,
+  type ApplicationDocument,
 } from "@/lib/application";
 import { media } from "@/styles/theme";
 
@@ -223,58 +226,6 @@ const Checks = styled.div`
   gap: 1rem;
 `;
 
-/* ───── Upload slots ───── */
-
-const UploadGrid = styled.div`
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0.75rem;
-  ${media.md} {
-    grid-template-columns: repeat(2, 1fr);
-  }
-`;
-
-const UploadSlot = styled.label`
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  padding: 1rem;
-  border-radius: ${({ theme }) => theme.radius.sm};
-  border: 1.5px dashed ${({ theme }) => theme.colors.borderStrong};
-  background: ${({ theme }) => theme.colors.bgSoft};
-  cursor: pointer;
-  transition: border-color 0.2s, background 0.2s;
-
-  &:hover {
-    border-color: ${({ theme }) => theme.colors.trustBlue};
-    background: #fff;
-  }
-  input {
-    display: none;
-  }
-  svg {
-    flex-shrink: 0;
-    color: ${({ theme }) => theme.colors.inkMuted};
-  }
-  div {
-    min-width: 0;
-  }
-  strong {
-    display: block;
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: ${({ theme }) => theme.colors.ink};
-  }
-  span {
-    display: block;
-    font-size: 0.76rem;
-    color: ${({ theme }) => theme.colors.inkMuted};
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-`;
-
 /* ───── Review ───── */
 
 const ReviewList = styled.dl`
@@ -299,29 +250,6 @@ const ReviewList = styled.dl`
     font-weight: 600;
     color: ${({ theme }) => theme.colors.ink};
     text-align: right;
-  }
-`;
-
-const Blocker = styled.div`
-  display: flex;
-  gap: 0.8rem;
-  align-items: flex-start;
-  padding: 1rem 1.15rem;
-  border-radius: ${({ theme }) => theme.radius.sm};
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  margin-bottom: 1.5rem;
-
-  svg {
-    flex-shrink: 0;
-    margin-top: 2px;
-    color: #b45309;
-  }
-  p {
-    margin: 0;
-    font-size: 0.88rem;
-    line-height: 1.6;
-    color: ${({ theme }) => theme.colors.inkSoft};
   }
 `;
 
@@ -448,15 +376,6 @@ const STEPS = [
   { key: "review", label: "Review & submit", section: null },
 ] as const;
 
-const DOCS = [
-  { key: "registration", label: "Organisation registration", hint: "PDF or image, max 10 MB" },
-  { key: "representative_id", label: "Representative ID", hint: "Passport or national ID" },
-  { key: "facilities", label: "Photographs of facilities", hint: "Up to 10 images" },
-  { key: "operations", label: "Photographs of operations", hint: "Up to 10 images" },
-  { key: "financials", label: "Financial records", hint: "Optional, if available" },
-  { key: "business_plan", label: "Business plan or proposal", hint: "Optional, if available" },
-] as const;
-
 type SectionName = keyof ApplicationSections;
 
 /** Human labels for the blocker paths the API returns. */
@@ -468,6 +387,7 @@ const FIELD_LABELS: Record<string, string> = {
   facilities: "Facilities and resources",
   plan: "Development plan",
   agreement: "Funding agreement",
+  documents: "Organisation registration document",
 };
 
 function blockerSummary(fields: Record<string, string>): string[] {
@@ -483,8 +403,8 @@ function blockerSummary(fields: Record<string, string>): string[] {
  * Orphanage self-sustainability application portal.
  *
  * Drafts persist server-side against a bearer token issued when the
- * application is started. Submission is gated on Persona identity
- * verification, and that gate is enforced by the API — the disabled button
+ * application is started. Submission is gated on a staff-reviewed
+ * identity check, and that gate is enforced by the API — the disabled button
  * here is a courtesy, not the control.
  */
 export default function ApplyPage() {
@@ -505,10 +425,14 @@ export default function ApplyPage() {
   const [identityVerified, setIdentityVerified] = useState(false);
   const [blockers, setBlockers] = useState<Record<string, string>>({});
   const [verification, setVerification] = useState<VerificationView>({ state: "not_started" });
+  const [verifying, setVerifying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [files, setFiles] = useState<Record<string, string>>({});
+  const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
+  const [updates, setUpdates] = useState<ApplicationView["updates"]>([]);
+  const [publicSlug, setPublicSlug] = useState<string | null>(null);
+  const [reply, setReply] = useState("");
 
   // Start-gate fields.
   const [startForm, setStartForm] = useState({
@@ -517,6 +441,18 @@ export default function ApplyPage() {
     representative_name: "",
     representative_email: "",
   });
+
+  // Everything except the typed answers, so that uploading a file never
+  // throws away text that has not been saved yet.
+  const applyProgress = useCallback((v: ApplicationView) => {
+    setReference(v.reference);
+    setStatus(v.status);
+    setIdentityVerified(v.identity_verified);
+    setBlockers(v.blockers.fields);
+    setDocuments(v.documents);
+    setUpdates(v.updates);
+    setPublicSlug(v.public_slug);
+  }, []);
 
   const applyView = useCallback((v: ApplicationView) => {
     setSections({
@@ -528,11 +464,8 @@ export default function ApplyPage() {
       plan: v.plan,
       agreement: v.agreement,
     });
-    setReference(v.reference);
-    setStatus(v.status);
-    setIdentityVerified(v.identity_verified);
-    setBlockers(v.blockers.fields);
-  }, []);
+    applyProgress(v);
+  }, [applyProgress]);
 
   // Resume an application already in progress on this device.
   useEffect(() => {
@@ -661,8 +594,10 @@ export default function ApplyPage() {
     setError(null);
     try {
       await saveSections(sections);
-      const view = await submitApplication();
+      const view = await submitApplication(reply.trim());
       applyView(view);
+      setReply("");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
       setError(e instanceof Error ? e.message : "could not submit your application");
       try {
@@ -679,9 +614,9 @@ export default function ApplyPage() {
     setBusy(true);
     setError(null);
     try {
-      const v = await startVerification();
-      setVerification(v);
-      if (v.session_url) window.location.href = v.session_url;
+      // The check is made against the saved name, so save before starting.
+      applyView(await saveSections(sections));
+      setVerifying(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "could not start identity verification");
     } finally {
@@ -689,10 +624,31 @@ export default function ApplyPage() {
     }
   }
 
-  const pickFile = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const name = e.target.files?.[0]?.name;
-    if (name) setFiles((f) => ({ ...f, [k]: name }));
-  };
+  // The decision is made by a person, so pick it up when the applicant returns
+  // to this tab.
+  useEffect(() => {
+    if (verification.state !== "processing") return;
+    const refresh = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const next = await loadVerification();
+        if (next.state === "processing") return;
+        setVerification(next);
+        const view = await loadApplication();
+        setIdentityVerified(view.identity_verified);
+      } catch {
+        /* try again on the next tick */
+      }
+    };
+    const t = setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [verification.state]);
+
+  const nameLocked = identityVerified || verification.state === "processing";
 
   /* ── render ── */
 
@@ -854,6 +810,18 @@ export default function ApplyPage() {
 
         <Body>
           <Container>
+            {status !== "draft" && (
+              <ApplicationStatus
+                status={status}
+                updates={updates}
+                publicSlug={publicSlug}
+                consent={sections.agreement.consents_to_public_listing === true}
+                onChange={(v) => {
+                  setField("agreement", "consents_to_public_listing", v.agreement.consents_to_public_listing);
+                  applyProgress(v);
+                }}
+              />
+            )}
             <Layout>
               <Rail aria-label="Application sections">
                 {STEPS.map((s, i) => (
@@ -896,9 +864,7 @@ export default function ApplyPage() {
                     <Notice $tone="info">
                       <InfoIcon />
                       <p>
-                        This application has been submitted and is{" "}
-                        <strong>{status.replace(/_/g, " ")}</strong>. It can no longer be
-                        edited. We will email you if we need anything further.
+                        Below is what you sent us. It cannot be changed while we review it.
                       </p>
                     </Notice>
                   )}
@@ -983,7 +949,7 @@ export default function ApplyPage() {
                           </StepIntro>
                           <Grid>
                             <Field label="Full legal name" required>
-                              {(p) => <Input {...p} {...text("representative", "full_name")} placeholder="As shown on their ID" />}
+                              {(p) => <Input {...p} {...text("representative", "full_name")} disabled={readOnly || nameLocked} placeholder="As shown on their ID" />}
                             </Field>
                             <Field label="Position or role" required>
                               {(p) => <Input {...p} {...text("representative", "role")} placeholder="e.g. Director" />}
@@ -1011,7 +977,7 @@ export default function ApplyPage() {
 
                           <Divide />
                           <GroupLabel>Identity verification</GroupLabel>
-                          <PersonaVerification
+                          <IdentityVerification
                             state={identityVerified ? "verified" : verification.state}
                             inquiryId={verification.inquiry_id}
                             checkedAt={
@@ -1019,7 +985,8 @@ export default function ApplyPage() {
                                 ? new Date(verification.checked_at).toLocaleString()
                                 : undefined
                             }
-                            onStart={handleVerify}
+                            message={verification.message}
+                            onStart={readOnly ? undefined : handleVerify}
                             busy={busy}
                           />
                         </>
@@ -1284,33 +1251,15 @@ export default function ApplyPage() {
                           <SectionLabel>Section 8</SectionLabel>
                           <StepTitle>Supporting documentation</StepTitle>
                           <StepIntro>
-                            Upload what you have. Missing optional documents will not stop
-                            your application, but registration and representative ID are
-                            required for verification.
+                            Only the registration document is required. You can add
+                            PDF, Word, JPG or PNG files of up to 4 MB each. Files are
+                            encrypted and only our review team can open them.
                           </StepIntro>
-                          <Notice $tone="warn">
-                            <InfoIcon />
-                            <p>
-                              Secure document upload is still being connected. Choosing a
-                              file here records which documents you have ready — we will
-                              email you a secure link to send them once your application is
-                              submitted.
-                            </p>
-                          </Notice>
-                          <UploadGrid>
-                            {DOCS.map((d) => (
-                              <UploadSlot key={d.key}>
-                                <input type="file" onChange={pickFile(d.key)} disabled={readOnly} />
-                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
-                                </svg>
-                                <div>
-                                  <strong>{d.label}</strong>
-                                  <span>{files[d.key] ?? d.hint}</span>
-                                </div>
-                              </UploadSlot>
-                            ))}
-                          </UploadGrid>
+                          <ApplicationDocuments
+                            documents={documents}
+                            readOnly={readOnly}
+                            onChange={applyProgress}
+                          />
                         </>
                       )}
 
@@ -1329,9 +1278,9 @@ export default function ApplyPage() {
                             <Notice $tone="warn">
                               <InfoIcon />
                               <p>
-                                Identity verification is still outstanding, so this
-                                application cannot be submitted yet. Complete the Persona
-                                check in the Representative section.
+                                {verification.state === "processing"
+                                  ? "Your identity check is still being reviewed. You can submit this application once it is approved."
+                                  : "This application cannot be submitted until your identity is verified. Complete the identity check in the Representative section."}
                               </p>
                             </Notice>
                           )}
@@ -1350,6 +1299,22 @@ export default function ApplyPage() {
                                 </BlockerList>
                               </div>
                             </Notice>
+                          )}
+
+                          {status === "additional_info_required" && (
+                            <div style={{ marginBottom: "1.75rem" }}>
+                              <Field label="Your reply to our team (optional)">
+                                {(p) => (
+                                  <Textarea
+                                    {...p}
+                                    maxLength={2000}
+                                    value={reply}
+                                    onChange={(e) => setReply(e.target.value)}
+                                    placeholder="Tell us what you changed"
+                                  />
+                                )}
+                              </Field>
+                            </div>
                           )}
 
                           <ReviewList>
@@ -1439,6 +1404,16 @@ export default function ApplyPage() {
           </Container>
         </Body>
       </main>
+      {verifying && (
+        <VerificationFlow
+          name={(sections.representative.full_name as string | undefined) ?? ""}
+          country={(sections.organisation.country as string | undefined) ?? ""}
+          documentType={(sections.representative.id_document_type as string | undefined) ?? ""}
+          current={verification}
+          onChange={setVerification}
+          onClose={() => setVerifying(false)}
+        />
+      )}
       <Footer />
     </>
   );

@@ -44,13 +44,29 @@ export const idDocumentType = z.enum(ID_DOCUMENT_TYPES);
 
 export const DOCUMENT_KINDS = [
   "registration",
-  "representative_id",
+  "safeguarding",
   "facilities",
   "operations",
   "financials",
   "business_plan",
+  "other",
 ] as const;
 export const documentKind = z.enum(DOCUMENT_KINDS);
+export type DocumentKind = z.infer<typeof documentKind>;
+export const MAX_DOCUMENTS = 30;
+/** Hosting proxies commonly refuse request bodies over 4 MB. */
+export const MAX_DOCUMENT_BYTES = 4_000_000;
+
+/** What staff confirm before an organisation counts as verified. */
+export const ORG_CHECKS = [
+  "registration_number",
+  "registration_document",
+  "address",
+  "contact_call",
+  "safeguarding",
+] as const;
+export const orgCheckKey = z.enum(ORG_CHECKS);
+export type OrgCheckKey = z.infer<typeof orgCheckKey>;
 
 /** Money is carried in whole USD cents so no float ever reaches the ledger. */
 const usdCents = z.number().int().min(0).max(1_000_000_000);
@@ -63,7 +79,7 @@ export const organisationSection = z.object({
   address: optText(500),
   registration_number: optText(80),
   established_year: z.number().int().min(1800).max(2200).optional().nullable(),
-  email: email.optional().nullable(),
+  email: email.or(z.literal("")).optional().nullable(),
   phone: optText(32),
   website: z.string().url().max(300).optional().nullable().or(z.literal("")),
   social: optText(200),
@@ -72,7 +88,7 @@ export const organisationSection = z.object({
 export const representativeSection = z.object({
   full_name: optText(160),
   role: optText(120),
-  email: email.optional().nullable(),
+  email: email.or(z.literal("")).optional().nullable(),
   phone: optText(32),
   id_document_type: idDocumentType.optional().nullable(),
   // Only the last characters are ever stored; see the model.
@@ -218,12 +234,12 @@ export const applicationStartBody = z.object({
 });
 export type ApplicationStartBody = z.infer<typeof applicationStartBody>;
 
-export const documentAttachBody = z.object({
-  kind: documentKind,
-  media_asset_id: objectId,
-  filename: nonEmpty(260),
-  byte_size: z.number().int().min(0).max(50 * 1024 * 1024),
+/** Sent with a submission; on a resubmission it answers the reviewer. */
+export const applicationSubmitBody = z.object({
+  message: z.string().max(2000).trim().optional(),
 });
+
+export const publicListingBody = z.object({ consent: z.boolean() });
 
 /* ───── Admin ───── */
 
@@ -244,6 +260,24 @@ export const applicationDecisionBody = z.object({
 });
 export type ApplicationDecisionBody = z.infer<typeof applicationDecisionBody>;
 
+const version = z.number().int().min(0);
+
+export const orgCheckBody = z.object({
+  version,
+  passed: z.boolean(),
+  note: z.string().max(1000).trim().optional(),
+});
+export type OrgCheckBody = z.infer<typeof orgCheckBody>;
+
+export const orgVerifiedBody = z.object({ version, verified: z.boolean() });
+
+export const publishBody = z.object({
+  version,
+  position: z.number().int().min(1).max(10_000).optional(),
+});
+export const unpublishBody = z.object({ version });
+export const staffNoteBody = z.object({ note: z.string().min(1).max(2000).trim() });
+
 export const applicationListQuery = z.object({
   status: applicationStatus.optional(),
   q: z.string().max(120).optional(),
@@ -258,15 +292,3 @@ export const lineupQuery = z.object({
   cursor: z.string().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(60).optional(),
 });
-
-/* ───── Verification ───── */
-
-export const VERIFICATION_RESULTS = [
-  "pending",
-  "processing",
-  "verified",
-  "failed",
-  "expired",
-] as const;
-export const verificationResult = z.enum(VERIFICATION_RESULTS);
-export type VerificationResult = (typeof VERIFICATION_RESULTS)[number];

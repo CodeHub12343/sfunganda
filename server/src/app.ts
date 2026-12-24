@@ -25,7 +25,7 @@ import metricsRoutes from "./routes/metrics.js";
 import publicPortalRoutes from "./routes/publicPortal.js";
 import applicationsRoutes from "./routes/applications.js";
 import adminApplicationsRoutes from "./routes/adminApplications.js";
-import personaWebhookRoutes from "./routes/personaWebhook.js";
+import adminVerificationsRoutes from "./routes/adminVerifications.js";
 import financeRoutes from "./routes/finance.js";
 import financePhase6Routes from "./routes/financePhase6.js";
 import stripeWebhookRoutes from "./routes/stripeWebhook.js";
@@ -101,7 +101,6 @@ export function buildApp() {
   // provider talks to the API directly.
   app.use("/v1/webhooks", mediaWebhookRoutes);
   app.use("/v1/webhooks", stripeWebhookRoutes);
-  app.use("/v1/webhooks", personaWebhookRoutes);
 
   // Everything else must come through our Next.js rewrite layer (or an
   // explicit server-to-server caller with the shared secret).
@@ -144,6 +143,7 @@ export function buildApp() {
   app.use("/v1/public/videos", videoSummariesRoutes);
   app.use("/v1/public/children-fund", publicChildrenFundRoutes);
   app.use("/v1/admin/applications", adminApplicationsRoutes);
+  app.use("/v1/admin/verifications", adminVerificationsRoutes);
   app.use("/v1/applications", applicationsRoutes);
   app.use("/v1/public", publicPortalRoutes);
 

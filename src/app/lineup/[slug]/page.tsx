@@ -25,9 +25,10 @@ export default async function ApplicantProfilePage({
 
   let applicant: PublicApplicant | null = null;
   try {
-    applicant = await api<PublicApplicant>(`/applications/lineup/${encodeURIComponent(slug)}`, {
-      revalidate: 120,
-    });
+    applicant = await api<PublicApplicant>(
+      // Not cached: a home that withdraws its consent disappears at once.
+      `/applications/lineup/${encodeURIComponent(slug)}`
+    );
   } catch {
     applicant = null;
   }

@@ -37,6 +37,14 @@ export default function PrivacyPage() {
               volunteer to receive printed materials.
             </li>
             <li>
+              <strong>Identity checks</strong> — when you apply to the
+              self-sustainability programme on behalf of an organisation, we
+              ask for photos of your ID, three selfies and your date of birth
+              to confirm who you are. They are encrypted, seen only by the
+              staff who review identity checks, and deleted after the review.
+              We keep the result of the check.
+            </li>
+            <li>
               <strong>Site analytics</strong> — standard server logs
               (timestamps, IP address, request path) are retained for 30 days
               for security and debugging. We do not use advertising cookies.

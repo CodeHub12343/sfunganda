@@ -173,6 +173,92 @@ const handlers: Record<string, HandlerFn> = {
     }
   },
 
+  async "notify.verification_submitted"(payload) {
+    // No personal details in the email, only a link behind sign-in and MFA.
+    const to = (process.env.VERIFICATION_NOTIFY_TO ?? process.env.REVIEW_NOTIFY_TO ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const link = `${env.PUBLIC_SITE_URL.replace(/\/$/, "")}/admin/verifications/${payload.verification_id}`;
+    for (const rcpt of to) {
+      await sendMail({
+        to: rcpt,
+        subject: `Identity check to review: ${payload.inquiry_id}`,
+        text: `A representative's identity check is waiting for review:\n${link}`,
+      });
+    }
+  },
+
+  async "mail.verification_outcome"(payload) {
+    const lines: Record<string, [string, string]> = {
+      verified: ["Your identity is verified", "Your identity has been verified. You can now finish and submit your application."],
+      retake: ["We need new photos", "We could not complete your identity check with the photos you sent. Please take them again."],
+      failed: ["Your identity check was declined", "We were not able to verify your identity."],
+    };
+    const [subject, body] = lines[String(payload.result)] ?? [];
+    if (!subject || !body) return;
+    await sendMail({
+      to: String(payload.to),
+      subject: `${subject} (${payload.reference})`,
+      text: [
+        `Hi ${payload.name},`,
+        "",
+        body,
+        ...(payload.message ? ["", String(payload.message)] : []),
+        "",
+        "Open your application on the device you started it on:",
+        `${env.PUBLIC_SITE_URL.replace(/\/$/, "")}/apply`,
+        "",
+        "Sarah's Foundation",
+      ].join("\n"),
+    });
+  },
+
+  async "notify.application_submitted"(payload) {
+    const to = (process.env.APPLICATION_NOTIFY_TO ?? process.env.REVIEW_NOTIFY_TO ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const link = `${env.PUBLIC_SITE_URL.replace(/\/$/, "")}/admin/applications/${payload.application_id}`;
+    for (const rcpt of to) {
+      await sendMail({
+        to: rcpt,
+        subject: `Application to review: ${payload.reference}`,
+        text: `A programme application is waiting for review:\n${link}`,
+      });
+    }
+  },
+
+  async "mail.application_update"(payload) {
+    const site = env.PUBLIC_SITE_URL.replace(/\/$/, "");
+    const lines: Record<string, [string, string]> = {
+      submitted: ["We have your application", "Thank you. Your application has reached our team and is waiting for review."],
+      information: ["We need more information", "We need something more before we can continue. Please update your application and send it again."],
+      approved: ["Your application is approved", "Your application to the programme has been approved. This is not yet a promise of funding. We will contact you about the next step."],
+      rejected: ["About your application", "After careful review, we are not able to accept your application."],
+      awaiting_funding: ["You are waiting for funding", "Your application is now in line for funding. We will contact you when funding is found. No amount or date is promised yet."],
+      published: ["Your home is in the public lineup", `Supporters can now see your project: ${site}/lineup/${payload.slug}\n\nYou can remove it at any time from your application page.`],
+    };
+    const [subject, body] = lines[String(payload.update)] ?? [];
+    if (!subject || !body) return;
+    const message = payload.update === "published" ? null : payload.message;
+    await sendMail({
+      to: String(payload.to),
+      subject: `${subject} (${payload.reference})`,
+      text: [
+        "Hello,",
+        "",
+        body,
+        ...(message ? ["", "Message from our team:", String(message)] : []),
+        "",
+        "Open your application on the device you started it on:",
+        `${site}/apply`,
+        "",
+        "Sarah's Foundation",
+      ].join("\n"),
+    });
+  },
+
   async "notify.author_revision"(payload) {
     const authorId = String(payload.author_id ?? "");
     if (!authorId || !mongoose.isValidObjectId(authorId)) return;

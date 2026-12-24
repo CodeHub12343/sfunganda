@@ -163,15 +163,14 @@ const EnvSchema = z.object({
   // conservative than, say, a cache-revalidate.
   SOCIAL_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(6),
 
-  // ---- Persona identity verification ---------------------------------------
-  // All four are required before verification can run. When any is missing the
-  // feature reports itself unconfigured rather than degrading to a stub — an
-  // applicant must never be marked verified without a real Persona result.
-  PERSONA_API_KEY: z.string().min(1).optional(),
-  PERSONA_TEMPLATE_ID: z.string().min(1).optional(),
-  PERSONA_WEBHOOK_SECRET: z.string().min(1).optional(),
-  PERSONA_API_BASE: z.string().url().default("https://api.withpersona.com/api/v1"),
-  PERSONA_ENVIRONMENT_ID: z.string().min(1).optional(),
+  // ---- Identity verification ------------------------------------------------
+  // AES-256-GCM key (base64, 32 bytes) for representatives' ID photos and dates
+  // of birth. Without it the feature reports itself unavailable: photos are
+  // never stored unencrypted. `_PREV` allows rotation.
+  IDENTITY_ENCRYPTION_KEY: z.string().optional(),
+  IDENTITY_ENCRYPTION_KEY_PREV: z.string().optional(),
+  // Days the photos are kept after a decision, or after an unfinished start.
+  IDENTITY_IMAGE_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

@@ -2,6 +2,7 @@ import { env } from "@/config/env.js";
 import { connectDB, disconnectDB } from "@/config/db.js";
 import { log } from "@/util/log.js";
 import { buildApp } from "./app.js";
+import { purgeVerifications } from "./services/verifications.js";
 
 async function main(): Promise<void> {
   await connectDB();
@@ -9,6 +10,15 @@ async function main(): Promise<void> {
   const server = app.listen(env.PORT, () => {
     log.info({ port: env.PORT }, "api.listening");
   });
+
+  // Runs here and not in the outbox worker, which is not deployed everywhere:
+  // deleting identity photos on time must not depend on an optional process.
+  const purge = () =>
+    purgeVerifications()
+      .then((n) => n > 0 && log.info({ purged: n }, "verification.purge"))
+      .catch((err: Error) => log.error({ err: err.message }, "verification.purge_failed"));
+  void purge();
+  setInterval(purge, 60 * 60 * 1000).unref();
 
   const stop = async (signal: string) => {
     log.info({ signal }, "api.shutting_down");

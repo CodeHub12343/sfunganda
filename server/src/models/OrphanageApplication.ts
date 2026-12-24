@@ -1,5 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import type { ApplicationStatus } from "@shared/schemas/applications.js";
+import type { ApplicationStatus, OrgCheckKey } from "@shared/schemas/applications.js";
 
 // =============================================================================
 // Self-sustainability programme application.
@@ -15,12 +15,26 @@ import type { ApplicationStatus } from "@shared/schemas/applications.js";
 //     allow-listed subset.
 // =============================================================================
 
+/** An encrypted file. `kid`, `iv` and `tag` are what is needed to decrypt it. */
 export type ApplicationDocumentRef = {
+  id: string;
   kind: string;
-  media_asset_id: mongoose.Types.ObjectId;
   filename: string;
+  mime: string;
   byte_size: number;
+  bucket: string;
+  key: string;
+  kid: string;
+  iv: string;
+  tag: string;
   uploaded_at: Date;
+};
+
+export type OrgCheck = {
+  passed: boolean;
+  note: string | null;
+  by: mongoose.Types.ObjectId;
+  at: Date;
 };
 
 export type ApplicationEvent = {
@@ -61,6 +75,7 @@ export type OrphanageApplicationDoc = {
   identity_verified_at: Date | null;
   org_verified: boolean;
   org_verified_at: Date | null;
+  org_checks?: Partial<Record<OrgCheckKey, OrgCheck>>;
 
   public_listing: boolean;
   /** Set when an approved applicant is published to the public lineup. */
@@ -75,10 +90,16 @@ export type OrphanageApplicationDoc = {
 
 const DocumentRefSchema = new Schema<ApplicationDocumentRef>(
   {
+    id: { type: String, required: true, maxlength: 40 },
     kind: { type: String, required: true, maxlength: 40 },
-    media_asset_id: { type: Schema.Types.ObjectId, required: true, ref: "MediaAsset" },
     filename: { type: String, required: true, maxlength: 260 },
+    mime: { type: String, required: true, maxlength: 120 },
     byte_size: { type: Number, required: true, min: 0 },
+    bucket: { type: String, required: true },
+    key: { type: String, required: true },
+    kid: { type: String, required: true },
+    iv: { type: String, required: true },
+    tag: { type: String, required: true },
     uploaded_at: { type: Date, required: true, default: () => new Date() },
   },
   { _id: false }
@@ -122,6 +143,7 @@ const OrphanageApplicationSchema = new Schema<OrphanageApplicationDoc>(
     identity_verified_at: { type: Date, default: null },
     org_verified: { type: Boolean, required: true, default: false },
     org_verified_at: { type: Date, default: null },
+    org_checks: { type: Schema.Types.Mixed, default: {} },
 
     public_listing: { type: Boolean, required: true, default: false },
     public_slug: { type: String, default: null, maxlength: 140 },

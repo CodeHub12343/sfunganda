@@ -128,6 +128,7 @@ export type Action =
   | "applications.decide"
   | "applications.publish"
   | "verifications.read"
+  | "verifications.decide"
   // Self
   | "self.read"
   | "self.update";
@@ -231,6 +232,7 @@ export function can(actor: Actor, action: Action, resource: Resource = { kind: "
       "applications.decide",
       "applications.publish",
       "verifications.read",
+      "verifications.decide",
     ];
     if (mfaRequired.includes(action)) return false;
   }
@@ -365,6 +367,7 @@ export function can(actor: Actor, action: Action, resource: Resource = { kind: "
     case "applications.publish":
       return hasRole(actor, "founder", "director");
     case "verifications.read":
+    case "verifications.decide":
       return hasRole(actor, "founder", "director");
 
     // Production records — field members and project managers submit; a

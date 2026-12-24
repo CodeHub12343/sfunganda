@@ -50,17 +50,28 @@ export type ApplicationSections = {
   agreement: Record<string, unknown>;
 };
 
+export type ApplicationDocument = {
+  id: string;
+  kind: string;
+  filename: string;
+  byte_size: number;
+  uploaded_at: string;
+};
+
 export type ApplicationView = ApplicationSections & {
   reference: string;
   status: string;
   version: number;
-  documents: Array<{ kind: string; filename: string; byte_size: number; uploaded_at: string }>;
+  documents: ApplicationDocument[];
   identity_verified: boolean;
   org_verified: boolean;
   submitted_at: string | null;
+  public_slug: string | null;
   updates: Array<{ at: string; action: string; note: string | null }>;
   blockers: { fields: Record<string, string>; identity_outstanding: boolean };
 };
+
+export type PhotoKind = "id_front" | "id_back" | "selfie_front" | "selfie_left" | "selfie_right";
 
 export type VerificationView = {
   state:
@@ -68,12 +79,18 @@ export type VerificationView = {
     | "not_started"
     | "pending"
     | "processing"
+    | "retake"
     | "verified"
     | "failed"
     | "expired";
   inquiry_id?: string;
   checked_at?: string;
-  session_url?: string;
+  document_type?: string;
+  document_country?: string;
+  required?: PhotoKind[];
+  captured?: PhotoKind[];
+  message?: string | null;
+  attempts_left?: number;
 };
 
 export async function startApplication(input: {
@@ -103,10 +120,41 @@ export async function saveSections(
   });
 }
 
-export async function submitApplication(): Promise<ApplicationView> {
+/** `message` answers the reviewer when more information was requested. */
+export async function submitApplication(message?: string): Promise<ApplicationView> {
   return api<ApplicationView>("/applications/me/submit", {
+    json: { message: message || undefined },
+    headers: authed(),
+  });
+}
+
+export async function uploadDocument(
+  kind: string,
+  file: Blob,
+  filename: string
+): Promise<ApplicationView> {
+  return api<ApplicationView>(`/applications/me/documents/${kind}`, {
     method: "POST",
-    json: {},
+    body: file,
+    headers: {
+      ...authed(),
+      "content-type": "application/octet-stream",
+      "x-file-name": encodeURIComponent(filename),
+    },
+  });
+}
+
+export async function removeDocument(id: string): Promise<ApplicationView> {
+  return api<ApplicationView>(`/applications/me/documents/${id}`, {
+    method: "DELETE",
+    headers: authed(),
+  });
+}
+
+export async function setPublicListing(consent: boolean): Promise<ApplicationView> {
+  return api<ApplicationView>("/applications/me/public-listing", {
+    method: "PUT",
+    json: { consent },
     headers: authed(),
   });
 }
@@ -115,9 +163,29 @@ export async function loadVerification(): Promise<VerificationView> {
   return api<VerificationView>("/applications/me/verification", { headers: authed() });
 }
 
-export async function startVerification(): Promise<VerificationView> {
-  return api<VerificationView>("/applications/me/verification", {
-    method: "POST",
+export async function startVerification(input: {
+  consent: boolean;
+  document_type: string;
+  document_country: string;
+  date_of_birth: string;
+}): Promise<VerificationView> {
+  return api<VerificationView>("/applications/me/verification", { json: input, headers: authed() });
+}
+
+export async function uploadVerificationPhoto(
+  kind: PhotoKind,
+  photo: Blob,
+  source: "camera" | "upload"
+): Promise<VerificationView> {
+  return api<VerificationView>(`/applications/me/verification/images/${kind}?source=${source}`, {
+    method: "PUT",
+    body: photo,
+    headers: { ...authed(), "content-type": "image/jpeg" },
+  });
+}
+
+export async function submitVerification(): Promise<VerificationView> {
+  return api<VerificationView>("/applications/me/verification/submit", {
     json: {},
     headers: authed(),
   });

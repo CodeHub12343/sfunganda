@@ -11,6 +11,7 @@ process.env.MAIL_FROM = "noreply@test.local";
 process.env.SMTP_HOST = "localhost";
 process.env.PUBLIC_SITE_URL = "http://localhost:3000";
 process.env.CORS_ORIGINS = "http://localhost:3000";
+process.env.IDENTITY_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
 // Set a placeholder MONGO_URI so env validation passes at import time — the
 // real URI is written in startTestDB() below.
 process.env.MONGO_URI = process.env.MONGO_URI ?? "mongodb://127.0.0.1:0/placeholder";
@@ -18,7 +19,13 @@ process.env.MONGO_URI = process.env.MONGO_URI ?? "mongodb://127.0.0.1:0/placehol
 let replSet: MongoMemoryReplSet | null = null;
 
 export async function startTestDB(): Promise<string> {
-  replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  replSet = await MongoMemoryReplSet.create({
+    replSet: {
+      count: 1,
+      // Small journal files: the default preallocates 100 MB per run.
+      args: ["--wiredTigerEngineConfigString", "log=(file_max=4MB,prealloc=false)"],
+    },
+  });
   const uri = replSet.getUri();
   process.env.MONGO_URI = uri;
   process.env.MONGO_DB_NAME = "sfuganda_test";

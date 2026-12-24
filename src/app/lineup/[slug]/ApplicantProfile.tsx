@@ -288,8 +288,11 @@ export function ApplicantProfile({ applicant }: { applicant: PublicApplicant | n
               </Facts>
 
               <Button href="/#sponsor" variant="primary" full>
-                Support this community
+                Support Sarah&rsquo;s Foundation
               </Button>
+              <p style={{ margin: "0.75rem 0 0", fontSize: "0.85rem", lineHeight: 1.5 }}>
+                Gifts go to Sarah&rsquo;s Foundation, not directly to this home.
+              </p>
 
               <Disclaimer>
                 Status reflects where this organisation sits in the programme. It has not

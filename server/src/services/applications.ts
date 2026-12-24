@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import mongoose from "mongoose";
-import { IdSequence, OrphanageApplication, VerificationRecord } from "@/models/index.js";
+import { IdSequence, OrphanageApplication } from "@/models/index.js";
 import type {
   OrphanageApplicationDoc,
   ApplicationEvent,
@@ -9,10 +9,11 @@ import {
   submittableApplication,
   type ApplicationDraftBody,
   type ApplicationStatus,
-  type ApplicationDecisionBody,
 } from "@shared/schemas/applications.js";
 import { AppError } from "@/util/errors.js";
 import { can, type Actor } from "@/policy/index.js";
+import { enqueue } from "./outbox.js";
+import { identityNameLocked } from "./verifications.js";
 
 // =============================================================================
 // Programme application service.
@@ -20,12 +21,11 @@ import { can, type Actor } from "@/policy/index.js";
 // Rules this module is responsible for, none of which may be enforced only in
 // the UI:
 //   1. An application cannot be submitted until every required field is
-//      present AND Persona has returned a successful identity result.
-//   2. Only a decision action can change status once submitted, and decisions
-//      are role-gated through `can()`.
-//   3. The decider may not be the person who last reviewed it.
-//   4. Nothing reaches the public lineup without explicit applicant consent
+//      present AND a reviewer has verified the representative's identity.
+//   2. Nothing reaches the public lineup without explicit applicant consent
 //      AND a publish decision, and the public projection is allow-listed.
+//
+// Staff checks, decisions and publishing live in applicationReview.ts.
 // =============================================================================
 
 const SECTIONS = [
@@ -40,8 +40,12 @@ const SECTIONS = [
 
 type Section = (typeof SECTIONS)[number];
 
+const CHECKED_DETAILS = [
+  "name", "country", "region", "address", "registration_number", "email", "phone",
+];
+
 /** Statuses from which an applicant may still edit their own draft. */
-const APPLICANT_EDITABLE: ApplicationStatus[] = ["draft", "additional_info_required"];
+export const APPLICANT_EDITABLE: ApplicationStatus[] = ["draft", "additional_info_required"];
 
 export function hashAccessToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
@@ -70,7 +74,7 @@ async function allocateReference(
 
 /**
  * Only the last four characters of an identity document number are retained.
- * Enough for a reviewer to match a record to the document Persona checked,
+ * Enough for a reviewer to match a record to the document in the identity check,
  * without the record becoming an identity document in its own right.
  */
 function maskIdNumber(raw: unknown): string | null {
@@ -80,7 +84,7 @@ function maskIdNumber(raw: unknown): string | null {
   return `••••${trimmed.slice(-4)}`;
 }
 
-function event(e: Partial<ApplicationEvent> & { action: string }): ApplicationEvent {
+export function applicationEvent(e: Partial<ApplicationEvent> & { action: string }): ApplicationEvent {
   return {
     at: new Date(),
     actor_user_id: e.actor_user_id ?? null,
@@ -123,7 +127,7 @@ export async function startApplication(input: {
     plan: {},
     agreement: {},
     documents: [],
-    events: [event({ action: "created", to_status: "draft" })],
+    events: [applicationEvent({ action: "created", to_status: "draft" })],
   });
 
   // The token is returned exactly once. Only its hash is stored, so a lost
@@ -160,6 +164,19 @@ export async function saveDraft(
     );
   }
 
+  const nextName = body.representative?.full_name;
+  if (
+    nextName !== undefined &&
+    nextName !== (existing.representative as Record<string, unknown>).full_name &&
+    (await identityNameLocked(existing))
+  ) {
+    throw new AppError(
+      "conflict",
+      "the representative's name cannot be changed after their identity check was submitted",
+      { fields: { "representative.full_name": "locked" } }
+    );
+  }
+
   // Merge section by section so a partial save never clears untouched fields.
   const $set: Record<string, unknown> = {};
   for (const section of SECTIONS) {
@@ -173,6 +190,14 @@ export async function saveDraft(
       merged.id_document_number = maskIdNumber(patch.id_document_number);
     }
     $set[section] = merged;
+
+    // Staff checked these exact details, so changing one undoes the checks.
+    const before = existing.organisation as Record<string, unknown>;
+    if (section === "organisation" && CHECKED_DETAILS.some((k) => (before[k] ?? "") !== (merged[k] ?? ""))) {
+      $set.org_checks = {};
+      $set.org_verified = false;
+      $set.org_verified_at = null;
+    }
   }
   if (Object.keys($set).length === 0) return existing;
 
@@ -208,12 +233,16 @@ export function submissionBlockers(doc: OrphanageApplicationDoc): {
       fields[issue.path.join(".") || "_"] = issue.message;
     }
   }
+  if (!doc.documents.some((d) => d.kind === "registration")) {
+    fields["documents.registration"] = "required";
+  }
   return { fields, identity_outstanding: !doc.identity_verified };
 }
 
 export async function submitApplication(
   organization_id: mongoose.Types.ObjectId,
-  token: string
+  token: string,
+  message?: string
 ): Promise<OrphanageApplicationDoc> {
   const existing = await findByAccessToken(organization_id, token);
   if (!APPLICANT_EDITABLE.includes(existing.status)) {
@@ -234,117 +263,97 @@ export async function submitApplication(
     throw new AppError("bad_request", "some required information is missing", { fields });
   }
 
-  const now = new Date();
-  const updated = await OrphanageApplication.findOneAndUpdate(
-    { _id: existing._id, version: existing.version },
-    {
-      $set: { status: "submitted", submitted_at: now },
-      $inc: { version: 1 },
-      $push: {
-        events: event({
-          action: "submitted",
-          from_status: existing.status,
-          to_status: "submitted",
-          visible_to_applicant: true,
-          note: "Application submitted for review.",
-        }),
-      },
-    },
-    { new: true }
-  ).lean();
-  if (!updated) throw new AppError("version_conflict", "this application changed, reload and retry");
-  return updated as OrphanageApplicationDoc;
+  const again = existing.status === "additional_info_required";
+  const session = await mongoose.startSession();
+  try {
+    let out!: OrphanageApplicationDoc;
+    await session.withTransaction(async () => {
+      const updated = await OrphanageApplication.findOneAndUpdate(
+        { _id: existing._id, version: existing.version },
+        {
+          $set: { status: "submitted", submitted_at: existing.submitted_at ?? new Date() },
+          $inc: { version: 1 },
+          $push: {
+            events: applicationEvent({
+              action: again ? "resubmitted" : "submitted",
+              from_status: existing.status,
+              to_status: "submitted",
+              visible_to_applicant: true,
+              note: message || null,
+            }),
+          },
+        },
+        { new: true, session }
+      ).lean<OrphanageApplicationDoc | null>();
+      if (!updated) {
+        throw new AppError("version_conflict", "this application changed, reload and retry");
+      }
+      out = updated;
+      await enqueue(
+        {
+          organization_id,
+          topic: "mail.application_update",
+          payload: { to: updated.contact_email, reference: updated.reference, update: "submitted" },
+        },
+        session
+      );
+      await enqueue(
+        {
+          organization_id,
+          topic: "notify.application_submitted",
+          payload: { application_id: updated._id.toString(), reference: updated.reference },
+        },
+        session
+      );
+    });
+    return out;
+  } finally {
+    await session.endSession();
+  }
+}
+
+/** The applicant can give or withdraw permission to be listed at any time. */
+export async function setPublicConsent(
+  organization_id: mongoose.Types.ObjectId,
+  token: string,
+  consent: boolean
+): Promise<OrphanageApplicationDoc> {
+  const existing = await findByAccessToken(organization_id, token);
+  const listed = existing.public_listing;
+  const session = await mongoose.startSession();
+  try {
+    let out!: OrphanageApplicationDoc;
+    await session.withTransaction(async () => {
+      const updated = await OrphanageApplication.findOneAndUpdate(
+        { _id: existing._id, version: existing.version },
+        {
+          $set: {
+            "agreement.consents_to_public_listing": consent,
+            ...(consent ? {} : { public_listing: false, queue_position: null }),
+          },
+          $inc: { version: 1 },
+          $push: {
+            events: applicationEvent({
+              action: consent ? "listing_allowed" : "listing_withdrawn",
+              visible_to_applicant: true,
+            }),
+          },
+        },
+        { new: true, session }
+      ).lean<OrphanageApplicationDoc | null>();
+      if (!updated) {
+        throw new AppError("version_conflict", "this application changed, reload and retry");
+      }
+      out = updated;
+      if (listed && !consent) await renumberLineup(organization_id, session);
+    });
+    return out;
+  } finally {
+    await session.endSession();
+  }
 }
 
 /* ───────────────────────── Admin-facing ───────────────────────── */
-
-const DECISION_RULES: Record<
-  ApplicationDecisionBody["decision"],
-  { from: ApplicationStatus[]; to: ApplicationStatus; action: "applications.review" | "applications.decide" }
-> = {
-  start_review: {
-    from: ["submitted", "identity_verified", "org_verification_pending"],
-    to: "under_review",
-    action: "applications.review",
-  },
-  request_information: {
-    from: ["submitted", "under_review", "org_verification_pending"],
-    to: "additional_info_required",
-    action: "applications.review",
-  },
-  approve: { from: ["under_review"], to: "approved", action: "applications.decide" },
-  reject: {
-    from: ["submitted", "under_review", "additional_info_required"],
-    to: "rejected",
-    action: "applications.decide",
-  },
-  mark_awaiting_funding: {
-    from: ["approved"],
-    to: "awaiting_funding",
-    action: "applications.decide",
-  },
-};
-
-export async function decideApplication(
-  actor: Actor,
-  application_id: string,
-  body: ApplicationDecisionBody
-): Promise<OrphanageApplicationDoc> {
-  const rule = DECISION_RULES[body.decision];
-  if (!can(actor, rule.action)) {
-    throw new AppError("forbidden", "you do not have permission to make this decision");
-  }
-
-  const doc = await OrphanageApplication.findOne({
-    _id: application_id,
-    organization_id: actor.organization_id,
-  }).lean();
-  if (!doc) throw new AppError("not_found", "application not found");
-  if (doc.version !== body.version) {
-    throw new AppError("version_conflict", "this application changed, reload and retry");
-  }
-  if (!rule.from.includes(doc.status)) {
-    throw new AppError(
-      "conflict",
-      `an application that is "${doc.status}" cannot be moved to "${rule.to}"`
-    );
-  }
-
-  // Separation of duties: whoever last reviewed it may not also decide it.
-  if (rule.action === "applications.decide") {
-    const lastReview = [...doc.events]
-      .reverse()
-      .find((e) => e.action === "start_review" || e.action === "request_information");
-    if (lastReview?.actor_user_id && lastReview.actor_user_id.toString() === actor.user_id) {
-      throw new AppError(
-        "forbidden",
-        "the reviewer of an application cannot also decide it — ask another director"
-      );
-    }
-  }
-
-  const terminal = rule.to === "approved" || rule.to === "rejected";
-  const updated = await OrphanageApplication.findOneAndUpdate(
-    { _id: doc._id, version: doc.version },
-    {
-      $set: { status: rule.to, ...(terminal ? { decided_at: new Date() } : {}) },
-      $inc: { version: 1 },
-      $push: {
-        events: event({
-          action: body.decision,
-          actor_user_id: new mongoose.Types.ObjectId(actor.user_id),
-          from_status: doc.status,
-          to_status: rule.to,
-          note: body.note,
-          visible_to_applicant: true,
-        }),
-      },
-    },
-    { new: true }
-  ).lean();
-  if (!updated) throw new AppError("version_conflict", "this application changed, reload and retry");
-  return updated as OrphanageApplicationDoc;
-}
 
 export async function listApplications(
   actor: Actor,
@@ -390,11 +399,24 @@ export async function getApplicationForStaff(
 
 /* ───────────────────────── Public lineup ───────────────────────── */
 
-const LINEUP_STATUSES: ApplicationStatus[] = [
+export const LINEUP_STATUSES: ApplicationStatus[] = [
   "awaiting_funding",
   "funding_allocated",
   "development_active",
 ];
+
+/** Every condition is required, so losing any one of them hides the home. */
+const publicFilter = (
+  organization_id: mongoose.Types.ObjectId
+): mongoose.FilterQuery<OrphanageApplicationDoc> => ({
+  organization_id,
+  public_listing: true,
+  public_slug: { $type: "string" },
+  identity_verified: true,
+  org_verified: true,
+  "agreement.consents_to_public_listing": true,
+  status: { $in: LINEUP_STATUSES },
+});
 
 /**
  * Allow-listed public projection. Everything a visitor can see is named here
@@ -433,14 +455,8 @@ export async function listPublicLineup(
   opts: { country?: string; category?: string; status?: string; limit?: number }
 ) {
   const filter: mongoose.FilterQuery<OrphanageApplicationDoc> = {
-    organization_id,
-    // All three conditions are required, not just the status: consent and a
-    // publish decision (which is what sets the slug) must both be present.
-    public_listing: true,
-    public_slug: { $type: "string" },
-    status: opts.status
-      ? (opts.status as ApplicationStatus)
-      : { $in: LINEUP_STATUSES },
+    ...publicFilter(organization_id),
+    ...(opts.status ? { status: opts.status as ApplicationStatus } : {}),
   };
   if (opts.country) filter["organisation.country"] = opts.country;
   if (opts.category) filter["plan.category"] = opts.category;
@@ -457,10 +473,8 @@ export async function getPublicApplicant(
   slug: string
 ) {
   const doc = await OrphanageApplication.findOne({
-    organization_id,
+    ...publicFilter(organization_id),
     public_slug: slug,
-    public_listing: true,
-    status: { $in: LINEUP_STATUSES },
   }).lean();
   if (!doc) throw new AppError("not_found", "this profile is not published");
   return toPublicApplicant(doc as OrphanageApplicationDoc);
@@ -468,91 +482,34 @@ export async function getPublicApplicant(
 
 /** Countries that currently have a published applicant, for the lineup filter. */
 export async function lineupFilters(organization_id: mongoose.Types.ObjectId) {
-  const countries = await OrphanageApplication.distinct("organisation.country", {
-    organization_id,
-    public_listing: true,
-    public_slug: { $type: "string" },
-    status: { $in: LINEUP_STATUSES },
-  });
+  const countries = await OrphanageApplication.distinct("organisation.country", publicFilter(organization_id));
   return { countries: countries.filter((c): c is string => typeof c === "string").sort() };
 }
 
-/* ───────────────────────── Verification ───────────────────────── */
+/* ───────────────────────── Lineup order ───────────────────────── */
 
-export async function listVerifications(
-  actor: Actor,
-  opts: { result?: string; q?: string; limit?: number }
-) {
-  if (!can(actor, "verifications.read")) {
-    throw new AppError("forbidden", "you do not have permission to read verification records");
-  }
-  const filter: mongoose.FilterQuery<{ organization_id: mongoose.Types.ObjectId }> = {
-    organization_id: actor.organization_id,
-  };
-  if (opts.result) (filter as Record<string, unknown>).result = opts.result;
-  if (opts.q) {
-    const rx = new RegExp(opts.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-    (filter as Record<string, unknown>).$or = [{ person_name: rx }, { inquiry_id: rx }];
-  }
-  const items = await VerificationRecord.find(filter)
-    .sort({ updated_at: -1 })
-    .limit(Math.min(opts.limit ?? 50, 100))
+/** Keeps public positions a clean 1..n, optionally placing one home. */
+export async function renumberLineup(
+  organization_id: mongoose.Types.ObjectId,
+  session: mongoose.ClientSession,
+  place?: { id: mongoose.Types.ObjectId; position?: number }
+): Promise<void> {
+  const rows = await OrphanageApplication.find({
+    organization_id,
+    public_listing: true,
+    status: { $in: LINEUP_STATUSES },
+  })
+    .sort({ queue_position: 1, submitted_at: 1 })
+    .select("_id")
+    .session(session)
     .lean();
-  return items;
-}
-
-/**
- * Applies a Persona result to its application. Called only by the verified
- * webhook handler. Idempotent and monotonic: a replayed or out-of-order event
- * cannot regress a verified record, and only a "verified" result from Persona
- * sets `identity_verified`.
- */
-export async function applyVerificationResult(input: {
-  inquiry_id: string;
-  result: "pending" | "processing" | "verified" | "failed" | "expired";
-  provider_status: string | null;
-  provider_reason: string | null;
-  event_at: Date;
-}): Promise<{ applied: boolean }> {
-  const record = await VerificationRecord.findOne({ inquiry_id: input.inquiry_id }).lean();
-  if (!record) {
-    // An inquiry we never created. Ignore rather than inventing a record.
-    return { applied: false };
-  }
-  if (record.last_event_at && record.last_event_at >= input.event_at) {
-    return { applied: false };
-  }
-
-  const completed = input.result === "verified" || input.result === "failed";
-  await VerificationRecord.updateOne(
-    { _id: record._id },
-    {
-      $set: {
-        result: input.result,
-        provider_status: input.provider_status,
-        provider_reason: input.provider_reason,
-        last_event_at: input.event_at,
-        ...(completed ? { completed_at: input.event_at } : {}),
-      },
-    }
+  const ids = rows.map((r) => r._id).filter((id) => !place || !id.equals(place.id));
+  if (place) ids.splice((place.position ?? ids.length + 1) - 1, 0, place.id);
+  if (ids.length === 0) return;
+  await OrphanageApplication.bulkWrite(
+    ids.map((_id, i) => ({
+      updateOne: { filter: { _id }, update: { $set: { queue_position: i + 1 } } },
+    })),
+    { session }
   );
-
-  if (input.result === "verified") {
-    await OrphanageApplication.updateOne(
-      { _id: record.application_id, identity_verified: false },
-      {
-        $set: { identity_verified: true, identity_verified_at: input.event_at },
-        $inc: { version: 1 },
-        $push: {
-          events: event({
-            action: "identity_verified",
-            to_status: null,
-            note: "Persona confirmed the authorised representative's identity.",
-            visible_to_applicant: true,
-          }),
-        },
-      }
-    );
-  }
-  return { applied: true };
 }

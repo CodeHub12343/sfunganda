@@ -12,6 +12,7 @@ import {
   amMedia,
 } from "@/components/admin-mobile";
 import { api } from "@/lib/api";
+import { STATUS_LABEL } from "./labels";
 
 export const dynamic = "force-dynamic";
 
@@ -163,14 +164,6 @@ const STAGES = [
   "rejected",
 ] as const;
 
-function stageTone(s: string): "warning" | "info" | "success" | "neutral" | "danger" {
-  if (s === "approved" || s === "funding_allocated" || s === "development_active")
-    return "success";
-  if (s === "rejected" || s === "withdrawn") return "danger";
-  if (s === "identity_verified") return "info";
-  return "warning";
-}
-
 type Application = {
   id: string;
   reference: string;
@@ -320,7 +313,9 @@ export default function AdminApplications() {
                     ? `$${(a.requested_cents / 100).toLocaleString()}`
                     : "—"}
                 </Money>
-                <Badge tone={stageTone(a.status)}>{a.status.replace(/_/g, " ")}</Badge>
+                <Badge tone={STATUS_LABEL[a.status]?.tone}>
+                  {STATUS_LABEL[a.status]?.label ?? a.status}
+                </Badge>
               </Row>
             ))}
           </Table>

@@ -3,22 +3,21 @@
 import styled, { css, keyframes } from "styled-components";
 import { Button } from "@/components/ui/Button";
 
-// Identity verification is performed by Persona, not by this UI. The component
-// only reflects a state the server has recorded against a real Persona inquiry
-// and launches the hosted flow. It can never move someone to "verified" on its
-// own — there is deliberately no client-side path to that state.
-export type PersonaState =
+// Shows where a representative's identity check stands. The state always comes
+// from the server; only a reviewer's decision can make it "verified".
+export type VerificationState =
   | "unconfigured"
   | "not_started"
   | "pending"
   | "processing"
+  | "retake"
   | "verified"
   | "failed"
   | "expired";
 
 const spin = keyframes`to { transform: rotate(360deg); }`;
 
-const Panel = styled.section<{ $state: PersonaState }>`
+const Panel = styled.section<{ $state: VerificationState }>`
   border-radius: ${({ theme }) => theme.radius.md};
   border: 1.5px solid;
   padding: 1.5rem;
@@ -55,7 +54,7 @@ const Head = styled.div`
   align-items: flex-start;
 `;
 
-const Badge = styled.div<{ $state: PersonaState }>`
+const Badge = styled.div<{ $state: VerificationState }>`
   flex-shrink: 0;
   width: 46px;
   height: 46px;
@@ -137,6 +136,17 @@ const Actions = styled.div`
   gap: 0.6rem;
 `;
 
+const Message = styled.blockquote`
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: ${({ theme }) => theme.radius.sm};
+  background: #fff;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  white-space: pre-line;
+  color: ${({ theme }) => theme.colors.ink};
+`;
+
 const Fineprint = styled.p`
   margin: 0;
   font-size: 0.78rem;
@@ -144,45 +154,42 @@ const Fineprint = styled.p`
   color: ${({ theme }) => theme.colors.inkMuted};
 `;
 
-const COPY: Record<PersonaState, { title: string; body: string }> = {
+const COPY: Record<VerificationState, { title: string; body: string }> = {
   unconfigured: {
-    title: "Identity verification not yet available",
-    body:
-      "Persona identity verification has not been configured for this environment yet. You can still complete and save your application as a draft — verification will be required before it can be submitted for review.",
+    title: "Identity check not open yet",
+    body: "We are not accepting identity checks at the moment. You can still complete and save your application. The check is needed before you can submit it.",
   },
   not_started: {
-    title: "Verify your identity with Persona",
-    body:
-      "The authorised representative must verify their identity before an application can be reviewed. Persona will ask for a government-issued ID and a short selfie check. It usually takes two or three minutes.",
+    title: "Verify your identity",
+    body: "You will take photos of your ID and three selfies. It takes about three minutes. Our team then compares them and confirms your identity.",
   },
   pending: {
-    title: "Verification in progress",
-    body:
-      "You have started a Persona check but have not finished it. Reopen the flow to complete the remaining steps.",
+    title: "Finish your identity check",
+    body: "You started but have not sent your photos yet. Continue where you left off.",
   },
   processing: {
-    title: "Persona is reviewing your documents",
-    body:
-      "Your check has been submitted and is being processed. This normally completes within a few minutes, and we will email you as soon as the result arrives.",
+    title: "Your identity check is being reviewed",
+    body: "Your photos were sent. A member of our team will review them. The result will appear here, so please check back on this device. You can keep filling in your application.",
+  },
+  retake: {
+    title: "We need new photos",
+    body: "We could not confirm your identity from the photos you sent. Please read the note below and take them again.",
   },
   verified: {
     title: "Identity verified",
-    body:
-      "Persona has confirmed the authorised representative's identity. This verification is recorded against your application.",
+    body: "Our team has confirmed the authorised representative's identity.",
   },
   failed: {
-    title: "Verification was not successful",
-    body:
-      "Persona could not confirm the representative's identity from the documents provided. This is often a photo quality or expiry issue rather than a problem with the ID itself. You can start a new check.",
+    title: "Identity check declined",
+    body: "Our team could not verify your identity. If you think this is a mistake, please contact the foundation.",
   },
   expired: {
-    title: "Verification session expired",
-    body:
-      "The Persona session timed out before it was completed. Starting a new check will not affect the rest of your application.",
+    title: "Your identity check expired",
+    body: "The check was not finished in time and its photos were deleted. You can start again. The rest of your application is not affected.",
   },
 };
 
-function Glyph({ state }: { state: PersonaState }) {
+function Glyph({ state }: { state: VerificationState }) {
   if (state === "verified")
     return (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -218,26 +225,36 @@ function Glyph({ state }: { state: PersonaState }) {
   );
 }
 
-export function PersonaVerification({
+export function IdentityVerification({
   state,
   inquiryId,
   checkedAt,
+  message,
   onStart,
   busy,
 }: {
-  state: PersonaState;
-  /** The Persona inquiry reference, once one exists. */
+  state: VerificationState;
   inquiryId?: string;
   checkedAt?: string;
+  /** The reviewer's note to the applicant. */
+  message?: string | null;
   onStart?: () => void;
   busy?: boolean;
 }) {
   const copy = COPY[state];
-  const canStart = state === "not_started" || state === "failed" || state === "expired";
-  const canResume = state === "pending";
+  const action = {
+    not_started: "Start identity check",
+    pending: "Continue identity check",
+    retake: "Take new photos",
+    expired: "Start again",
+    unconfigured: null,
+    processing: null,
+    verified: null,
+    failed: null,
+  }[state];
 
   return (
-    <Panel $state={state}>
+    <Panel $state={state} aria-live="polite">
       <Head>
         <Badge $state={state}>
           <Glyph state={state} />
@@ -248,14 +265,14 @@ export function PersonaVerification({
         </Copy>
       </Head>
 
-      {(inquiryId || checkedAt) && (
+      {message && (state === "retake" || state === "failed") && <Message>{message}</Message>}
+
+      {inquiryId && (
         <Meta>
-          {inquiryId && (
-            <div>
-              <dt>Persona reference</dt>
-              <dd>{inquiryId}</dd>
-            </div>
-          )}
+          <div>
+            <dt>Check reference</dt>
+            <dd>{inquiryId}</dd>
+          </div>
           {checkedAt && (
             <div>
               <dt>Last updated</dt>
@@ -265,23 +282,18 @@ export function PersonaVerification({
         </Meta>
       )}
 
-      {(canStart || canResume) && onStart && (
+      {action && onStart && (
         <Actions>
           <Button onClick={onStart} variant="primary" loading={busy}>
-            {canResume
-              ? "Resume verification"
-              : state === "not_started"
-                ? "Start identity verification"
-                : "Start a new check"}
+            {action}
           </Button>
         </Actions>
       )}
 
-      {state !== "unconfigured" && (
+      {action && (
         <Fineprint>
-          Persona handles the document capture and checks directly. Sarah&rsquo;s Foundation
-          receives only the verification result and a reference number — we never store
-          your identity documents.
+          Your photos are encrypted, seen only by the staff who review identity checks, and
+          deleted after the review.
         </Fineprint>
       )}
     </Panel>
