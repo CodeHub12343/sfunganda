@@ -26,6 +26,7 @@ import publicPortalRoutes from "./routes/publicPortal.js";
 import applicationsRoutes from "./routes/applications.js";
 import adminApplicationsRoutes from "./routes/adminApplications.js";
 import adminVerificationsRoutes from "./routes/adminVerifications.js";
+import adminFundingRoutes from "./routes/adminFunding.js";
 import adminPartnersRoutes from "./routes/adminPartners.js";
 import partnerRoutes from "./routes/partner.js";
 import financeRoutes from "./routes/finance.js";
@@ -147,6 +148,7 @@ export function buildApp() {
   app.use("/v1/admin/applications", adminApplicationsRoutes);
   app.use("/v1/admin/verifications", adminVerificationsRoutes);
   app.use("/v1/admin/partners", adminPartnersRoutes);
+  app.use("/v1/admin/funding", adminFundingRoutes);
   app.use("/v1/partner", partnerRoutes);
   app.use("/v1/applications", applicationsRoutes);
   app.use("/v1/public", publicPortalRoutes);

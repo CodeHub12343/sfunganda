@@ -1,9 +1,10 @@
 import mongoose from "mongoose";
-import { Fund, IdSequence, Loan } from "@/models/index.js";
+import { FinancialTransaction, Fund, IdSequence, Loan } from "@/models/index.js";
 import type { LoanDirection, LoanDoc, RepaymentSchedule } from "@/models/Loan.js";
 import { AppError } from "@/util/errors.js";
 import { can, type Actor } from "@/policy/index.js";
 import { createDraft } from "./finance.js";
+import { assertFundingOpen } from "./fundingGate.js";
 
 type ScheduleInput = { due_on: string; amount_cents: number };
 
@@ -25,6 +26,8 @@ export async function createLoan(
 ): Promise<LoanDoc> {
   if (!can(actor, "finance.write", { kind: "finance", organization_id: actor.organization_id }))
     throw new AppError("forbidden", "cannot create loans");
+  // Lending money out needs the same legal approval as funding a partner home.
+  if (input.direction === "receivable") assertFundingOpen();
   if (input.principal_cents <= 0)
     throw new AppError("unprocessable", "principal must be positive");
 
@@ -105,21 +108,53 @@ export async function listLoans(actor: Actor): Promise<LoanDoc[]> {
 export async function recordRepayment(
   actor: Actor,
   loan_id: string,
-  input: { schedule_index: number; paid_on: string; paid_amount_cents: number; transaction_id?: string }
+  input: { schedule_index: number; paid_on: string; paid_amount_cents: number; transaction_id: string }
 ): Promise<LoanDoc> {
   if (!can(actor, "finance.write", { kind: "finance", organization_id: actor.organization_id }))
     throw new AppError("forbidden", "cannot record repayment");
   const orgId = new mongoose.Types.ObjectId(actor.organization_id);
-  const loan = await Loan.findOne({ _id: loan_id, organization_id: orgId });
+  const loan = await Loan.findOne({ _id: loan_id, organization_id: orgId }).lean<LoanDoc | null>();
   if (!loan) throw new AppError("not_found", "loan not found");
-  const s = loan.schedule[input.schedule_index];
-  if (!s) throw new AppError("not_found", "schedule row not found");
-  s.paid_on = new Date(input.paid_on);
-  s.paid_amount_cents = input.paid_amount_cents;
-  if (input.transaction_id) s.transaction_id = new mongoose.Types.ObjectId(input.transaction_id);
-  loan.outstanding_cents = Math.max(0, loan.outstanding_cents - input.paid_amount_cents);
-  if (loan.outstanding_cents === 0) loan.status = "settled";
-  loan.version += 1;
-  await loan.save();
-  return loan.toObject();
+  const lentOut = loan.direction === "receivable";
+  if (lentOut) assertFundingOpen();
+  const row = loan.schedule[input.schedule_index];
+  if (!row) throw new AppError("not_found", "schedule row not found");
+  if (row.paid_on) throw new AppError("conflict", "this payment is already recorded");
+  if (input.paid_amount_cents > loan.outstanding_cents)
+    throw new AppError("unprocessable", "this is more than is owed");
+
+  // The repayment must be a posted ledger entry for this amount, used once.
+  const txId = new mongoose.Types.ObjectId(input.transaction_id);
+  const [tx, used] = await Promise.all([
+    FinancialTransaction.findOne({ _id: txId, organization_id: orgId, state: "posted" }).lean(),
+    Loan.exists({ organization_id: orgId, "schedule.transaction_id": txId }),
+  ]);
+  const matches = tx?.lines.some(
+    (l) =>
+      l.account === (lentOut ? "loan_receivable" : "loan_payable") &&
+      l.side === (lentOut ? "credit" : "debit") &&
+      l.amount_cents === input.paid_amount_cents
+  );
+  if (!matches) throw new AppError("unprocessable", "no posted transaction matches this repayment");
+  if (used) throw new AppError("conflict", "that transaction already counts as a repayment");
+
+  // The version check stops two repayments made at once from losing one.
+  const outstanding = loan.outstanding_cents - input.paid_amount_cents;
+  const at = `schedule.${input.schedule_index}`;
+  const saved = await Loan.findOneAndUpdate(
+    { _id: loan._id, version: loan.version },
+    {
+      $set: {
+        [`${at}.paid_on`]: new Date(input.paid_on),
+        [`${at}.paid_amount_cents`]: input.paid_amount_cents,
+        [`${at}.transaction_id`]: txId,
+        outstanding_cents: outstanding,
+        ...(outstanding === 0 ? { status: "settled" } : {}),
+      },
+      $inc: { version: 1 },
+    },
+    { new: true }
+  ).lean<LoanDoc | null>();
+  if (!saved) throw new AppError("version_conflict", "the loan changed, reload and try again");
+  return saved;
 }

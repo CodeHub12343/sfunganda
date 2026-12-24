@@ -116,6 +116,18 @@ Phase 2 can run at the same time as Phase 1. Phase 6 can start with non-money fi
 
 **Switched off by default. Turning it on requires section 6.**
 
+**Built 24 December 2026, switched off.** The switch is `FUNDING_LEGAL_SIGNOFF` on the server. Set it to `true` only when the advice in section 6 is on file.
+
+**How it works**
+- Staff pages: `/admin/funding`. Home page: `/partner/funding`.
+- One person prepares, a founder or director who did not prepare it signs, then the home signs. The text is then fixed and checked before every payment.
+- Each payment goes through three steps: request, approval by someone else, and recording by someone who did not approve it. Amounts at or above `DUAL_APPROVAL_THRESHOLD_CENTS` need two approvers.
+- The system never sends money. Staff send it from the bank and then record it.
+- What a home owes is read from the ledger. It is not stored anywhere else. This replaces the plan to reuse the older loan record, whose stored balance could drift; that record's two faults are fixed as well.
+- Pausing works even when the switch is off.
+- There is no interest field. If James decides to charge interest, this must be built and reviewed by the lawyer.
+- Amounts are in the foundation's currency, not the home's.
+
 - `FundingAgreement`: versioned text, amount, schedule, signatures from both sides, and a locked copy once signed.
 - Funding released in stages against milestones. One person requests, a different person approves.
 - Reuse the existing loan record and ledger. Two changes are needed first: every repayment must be tied to a real ledger entry, and simultaneous repayments must not overwrite each other.

@@ -171,6 +171,11 @@ const EnvSchema = z.object({
   IDENTITY_ENCRYPTION_KEY_PREV: z.string().optional(),
   // Days the photos are kept after a decision, or after an unfinished start.
   IDENTITY_IMAGE_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+
+  // ---- Funding partner homes ------------------------------------------------
+  // Legal switch. Until a qualified adviser has approved the lending model,
+  // no agreement can be offered or signed and no funding money can move.
+  FUNDING_LEGAL_SIGNOFF: boolish.default(false),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

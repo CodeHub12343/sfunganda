@@ -120,6 +120,8 @@ export type {
 } from "./OrphanageApplication.js";
 export { VerificationRecord } from "./VerificationRecord.js";
 export type { VerificationRecordDoc } from "./VerificationRecord.js";
+export { FundingAgreement, FundingMovement } from "./Funding.js";
+export type { FundingAgreementDoc, FundingMovementDoc } from "./Funding.js";
 export {
   Partner,
   PartnerReport,

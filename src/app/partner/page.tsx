@@ -85,6 +85,11 @@ export default function Overview() {
           All your reports have been sent. Thank you.
         </Banner>
       )}
+      {data.agreement_to_sign && (
+        <Banner tone="warning" title="An agreement is waiting for you">
+          <More href="/partner/funding">Read it and decide</More>
+        </Banner>
+      )}
       {answered.length > 0 && (
         <Banner tone="info" title="You have a reply">
           <More href="/partner/help">Read it in Help</More>
@@ -127,6 +132,12 @@ export default function Overview() {
                 </Items>
               </>
             )}
+          </Card>
+          <Card padding="md">
+            <H2>
+              Funding and repayments <More href="/partner/funding">Open</More>
+            </H2>
+            <Muted>Your agreement, the money you received, what is left to repay, and how to ask for a pause.</Muted>
           </Card>
           {reports[0] && (
             <Card padding="md">

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import {
   AssistanceRequest,
+  FundingAgreement,
   OrphanageApplication,
   Partner,
   PartnerAchievement,
@@ -119,7 +120,7 @@ async function managers(home: PartnerDoc) {
 }
 
 /** Tells a home that something changed. */
-async function tellHome(home: PartnerDoc, subject: string, message: string, path: string): Promise<void> {
+export async function tellHome(home: PartnerDoc, subject: string, message: string, path: string): Promise<void> {
   for (const m of await managers(home)) {
     if (m.status !== "active") continue;
     await enqueue({
@@ -130,7 +131,7 @@ async function tellHome(home: PartnerDoc, subject: string, message: string, path
   }
 }
 
-async function tellStaff(home: PartnerDoc, subject: string): Promise<void> {
+export async function tellStaff(home: PartnerDoc, subject: string): Promise<void> {
   await enqueue({
     organization_id: home.organization_id,
     topic: "notify.partner_activity",
@@ -196,7 +197,7 @@ const overduePeriods = (home: PartnerDoc, reports: { period: string; status: str
 
 async function records(home: PartnerDoc, staff: boolean) {
   const mine = { partner_id: home._id };
-  const [reports, milestones, requests, achievements, application] = await Promise.all([
+  const [reports, milestones, requests, achievements, application, toSign] = await Promise.all([
     PartnerReport.find(mine).sort({ period: -1 }).lean<PartnerReportDoc[]>(),
     PartnerMilestone.find(mine).sort({ due_on: 1, created_at: 1 }).lean<PartnerMilestoneDoc[]>(),
     AssistanceRequest.find(mine).sort({ closed: 1, updated_at: -1 }).limit(100).lean<AssistanceRequestDoc[]>(),
@@ -204,6 +205,7 @@ async function records(home: PartnerDoc, staff: boolean) {
     OrphanageApplication.findOne({ _id: home.application_id, organization_id: home.organization_id })
       .select("agreement.consents_to_public_listing public_listing public_slug")
       .lean<OrphanageApplicationDoc | null>(),
+    FundingAgreement.exists({ ...mine, status: "offered" }),
   ]);
   // A home's unsent draft is its own business until it is sent.
   const seen = staff ? reports.filter((r) => r.status !== "draft") : reports;
@@ -231,6 +233,7 @@ async function records(home: PartnerDoc, staff: boolean) {
     milestones: milestones.map(milestoneView),
     requests: requests.map((r) => requestView(r, staff)),
     achievements: achievements.map(achievementView),
+    agreement_to_sign: toSign !== null,
   };
 }
 
@@ -607,6 +610,9 @@ export async function addMilestone(
 
 export async function removeMilestone(staff: Staff, home_id: string, id: string): Promise<void> {
   const home = await homeForStaff(staff.actor, home_id, "partners.review");
+  if (await FundingAgreement.exists({ "stages.milestone_id": oid(id), status: { $in: ["draft", "offered", "active"] } })) {
+    throw new AppError("conflict", "a funding agreement depends on this milestone");
+  }
   // One the home has worked on is part of its history.
   const m = await PartnerMilestone.findOneAndDelete({ _id: oid(id), partner_id: home._id, status: "planned" }).lean();
   if (!m) throw new AppError("conflict", "only a milestone that has not started can be removed");

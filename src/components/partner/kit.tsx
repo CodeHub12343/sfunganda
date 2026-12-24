@@ -80,6 +80,7 @@ export type Dashboard = {
   milestones: Milestone[];
   requests: HelpRequest[];
   achievements: Achievement[];
+  agreement_to_sign: boolean;
 };
 
 type Label = { label: string; tone: BadgeTone };

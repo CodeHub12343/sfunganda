@@ -12,6 +12,8 @@ import {
   reportSaveBody,
   requestBody,
 } from "@shared/schemas/partners.js";
+import { reasonBody, repaymentBody, signBody } from "@shared/schemas/funding.js";
+import * as funding from "@/services/funding.js";
 import * as partners from "@/services/partners.js";
 import { AppError } from "@/util/errors.js";
 import { asyncHandler, auth, parseBody, requestCtx } from "./_shared.js";
@@ -100,5 +102,25 @@ router.post(
 );
 router.post("/achievements", ...change((who, req) => partners.addAchievement(who, parseBody(achievementBody, req.body))));
 router.post("/achievements/:id/withdraw", ...change((who, req) => partners.withdrawAchievement(who, param(req, "id"))));
+
+/** Funding has its own screen, so its changes answer with funding only. */
+const fundingChange = (run: (who: partners.Person, req: Request) => Promise<unknown>) => [
+  writeLimiter,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { actor, primary_role } = auth(req);
+    await run({ actor, primary_role, ctx: requestCtx(req) }, req);
+    res.json({ data: await funding.partnerFunding(actor) });
+  }),
+];
+router.get("/funding", asyncHandler(async (req, res) => {
+  res.json({ data: await funding.partnerFunding(auth(req).actor) });
+}));
+router.post("/funding/:id/sign", ...fundingChange((who, req) => funding.signAgreement(who, param(req, "id"), parseBody(signBody, req.body))));
+router.post("/funding/:id/decline", ...fundingChange((who, req) =>
+  funding.declineAgreement(who, param(req, "id"), parseBody(reasonBody, req.body).reason)));
+router.post("/funding/:id/payments", ...fundingChange((who, req) =>
+  funding.reportPayment(who, param(req, "id"), parseBody(repaymentBody, req.body))));
+router.post("/funding/:id/pause", ...fundingChange((who, req) =>
+  funding.askForPause(who, param(req, "id"), parseBody(reasonBody, req.body).reason)));
 
 export default router;

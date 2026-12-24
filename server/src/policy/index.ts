@@ -136,6 +136,11 @@ export type Action =
   | "partners.read"
   | "partners.review"
   | "partners.manage"
+  // Funding a home. Approving is separate from preparing, and the service also
+  // checks that one person never does both for the same payment.
+  | "funding.read"
+  | "funding.prepare"
+  | "funding.approve"
   // Self
   | "self.read"
   | "self.update";
@@ -194,6 +199,9 @@ export function can(actor: Actor, action: Action, resource: Resource = { kind: "
       "partners.read",
       "partners.review",
       "partners.manage",
+      "funding.read",
+      "funding.prepare",
+      "funding.approve",
       "users.read",
       "users.invite",
       "users.assign_role",
@@ -460,6 +468,11 @@ export function can(actor: Actor, action: Action, resource: Resource = { kind: "
     case "partners.review":
       return hasRole(actor, "founder", "director", "project_manager");
     case "partners.manage":
+      return hasRole(actor, "founder", "director");
+    case "funding.read":
+    case "funding.prepare":
+      return hasRole(actor, "founder", "director", "finance_manager");
+    case "funding.approve":
       return hasRole(actor, "founder", "director");
 
     // Phase 13 — org settings and inter-org money moves. Only the

@@ -78,6 +78,13 @@ export const NAV: NavLink[] = [
     icon: "building",
   },
   {
+    label: "Funding",
+    href: "/admin/funding",
+    roles: ["founder", "director", "finance_manager"],
+    group: "ops",
+    icon: "wallet",
+  },
+  {
     label: "Verifications",
     href: "/admin/verifications",
     roles: ["founder", "director"],

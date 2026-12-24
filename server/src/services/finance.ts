@@ -15,6 +15,7 @@ import type { FundDoc } from "@/models/Fund.js";
 import { AppError } from "@/util/errors.js";
 import { can, type Actor } from "@/policy/index.js";
 import { env } from "@/config/env.js";
+import { assertNotPartnerLoan } from "./fundingGate.js";
 import { assertBalanced, postToLedger, reversalLines } from "./ledger.js";
 import { enqueue } from "./outbox.js";
 import { assertPeriodWritable } from "./periods.js";
@@ -75,6 +76,7 @@ export async function createDraft(
     })
   );
   assertBalanced(lines);
+  assertNotPartnerLoan(lines);
   await assertRestrictedFundRules(orgId, lines);
 
   const doc = await FinancialTransaction.create({
@@ -112,7 +114,7 @@ const TRANSITIONS: Record<
   void: { from: ["draft", "submitted"], to: "void", policy: "finance.write" },
 };
 
-async function assertRestrictedFundRules(
+export async function assertRestrictedFundRules(
   organization_id: mongoose.Types.ObjectId,
   lines: TransactionLine[]
 ): Promise<void> {
@@ -190,6 +192,7 @@ export async function actOnTransaction(
         organization_id: orgId,
       }).session(session);
       if (!doc) throw new AppError("not_found", "transaction not found");
+      assertNotPartnerLoan(doc.lines);
       if (!t.from.includes(doc.state))
         throw new AppError("conflict", `cannot ${action} from ${doc.state}`);
       if (doc.version !== input.version)
@@ -334,7 +337,7 @@ export async function actOnTransaction(
   }
 }
 
-async function allocatePublicId(
+export async function allocatePublicId(
   organization_id: mongoose.Types.ObjectId,
   year: number,
   session: mongoose.ClientSession

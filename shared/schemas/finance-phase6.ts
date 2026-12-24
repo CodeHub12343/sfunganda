@@ -82,7 +82,8 @@ export const loanRepaymentBody = z.object({
   schedule_index: z.number().int().nonnegative(),
   paid_on: z.string().date(),
   paid_amount_cents: z.number().int().positive(),
-  transaction_id: objectId.optional(),
+  // The posted entry that shows the money moved.
+  transaction_id: objectId,
 });
 
 export const offlineDonationBody = z.object({
