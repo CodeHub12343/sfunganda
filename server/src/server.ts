@@ -11,6 +11,10 @@ async function main(): Promise<void> {
   const server = app.listen(env.PORT, () => {
     log.info({ port: env.PORT }, "api.listening");
   });
+  // Node closes idle connections after 5 seconds, which cut off the website
+  // while it was reusing one. Stay open longer than the proxies in front do.
+  server.keepAliveTimeout = 120_000;
+  server.headersTimeout = 125_000;
 
   // Runs here and not in the outbox worker, which is not deployed everywhere:
   // deleting identity photos on time must not depend on an optional process.

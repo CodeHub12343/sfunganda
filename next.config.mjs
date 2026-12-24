@@ -114,6 +114,10 @@ const nextConfig = {
       },
     ];
   },
+  async redirects() {
+    // Linked from the menu until December 2026; the page itself was never published.
+    return [{ source: "/activities", destination: "/projects", permanent: false }];
+  },
   async rewrites() {
     // Browser-facing `/api/v1/*` is rewritten to the Express API, so the
     // session cookie travels first-party. The rewrite also strips any

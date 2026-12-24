@@ -25,6 +25,28 @@ export class ApiClientError extends Error {
   }
 }
 
+// While a page is being built on the server, a sleeping or unreachable API must
+// not hold it up: public reads give up early and the page shows its empty state.
+// Signed-in checks (they carry a cookie) wait longer, because there is nothing
+// useful to show without them.
+const PUBLIC_WAIT_MS = 5_000;
+const SIGNED_IN_WAIT_MS = 25_000;
+
+async function request(url: string, init: RequestInit): Promise<Response> {
+  if (typeof window !== "undefined") return fetch(url, init);
+  const isRead = init.method === "GET";
+  const wait = new Headers(init.headers).has("cookie") ? SIGNED_IN_WAIT_MS : PUBLIC_WAIT_MS;
+  const signal = init.signal ?? (isRead ? AbortSignal.timeout(wait) : undefined);
+  try {
+    return await fetch(url, { ...init, signal });
+  } catch (err) {
+    // A reused connection the API had already closed fails at once. Asking
+    // again is safe for reads only.
+    if (!isRead || signal?.aborted) throw err;
+    return fetch(url, { ...init, signal });
+  }
+}
+
 export async function api<T>(
   path: string,
   init: RequestInit & { json?: unknown; tags?: string[]; revalidate?: number } = {}
@@ -45,7 +67,7 @@ export async function api<T>(
       ? { next: { tags, revalidate } }
       : {};
 
-  const res = await fetch(`${base()}${path}`, {
+  const res = await request(`${base()}${path}`, {
     ...rest,
     method,
     headers: h,

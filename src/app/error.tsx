@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useTransition } from "react";
 import NextLink from "next/link";
+import { useRouter } from "next/navigation";
 
 export default function GlobalError({
   error,
@@ -10,6 +11,15 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
+  const [trying, startTrying] = useTransition();
+  // reset() alone re-renders the same failed result; refresh() asks the server again.
+  const tryAgain = () =>
+    startTrying(() => {
+      router.refresh();
+      reset();
+    });
+
   useEffect(() => {
     // When error tracking is wired up (Phase 0 infra), the DSN forwards this
     // automatically. For now, surface the error so operators see it in logs.
@@ -38,13 +48,14 @@ export default function GlobalError({
           Something went wrong.
         </h1>
         <p style={{ color: "#4b5563", marginBottom: "1.5rem" }}>
-          We&apos;ve been notified and will take a look. Meanwhile you can try
-          again, or head back home.
+          The page could not load. Our server may still be waking up, so please try
+          again in a moment.
         </p>
         <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center", flexWrap: "wrap" }}>
           <button
             type="button"
-            onClick={reset}
+            onClick={tryAgain}
+            disabled={trying}
             style={{
               padding: "0.85rem 1.5rem",
               borderRadius: 999,
@@ -55,7 +66,7 @@ export default function GlobalError({
               cursor: "pointer",
             }}
           >
-            Try again
+            {trying ? "Trying…" : "Try again"}
           </button>
           <NextLink
             href="/"
