@@ -12,6 +12,7 @@ import {
 } from "@/services/mediaProcessing.js";
 import { bucketName, deleteObject, getObject, putObject } from "@/services/storage.js";
 import { sweepOrphans } from "@/services/media.js";
+import { sendApplicationLinks, sendPasswordChanged, sendPasswordReset } from "@/services/accessLinks.js";
 
 // Topic handlers. Each must be idempotent — the worker guarantees "at least
 // once" delivery, so handlers must detect-and-skip repeated work.
@@ -41,6 +42,18 @@ const handlers: Record<string, HandlerFn> = {
       expires_at: new Date(String(payload.expires_at)),
     });
     await sendMail({ ...tpl, to });
+  },
+
+  async "mail.password_reset"(payload) {
+    await sendPasswordReset(String(payload.email));
+  },
+
+  async "mail.password_changed"(payload) {
+    await sendPasswordChanged(String(payload.to), String(payload.name));
+  },
+
+  async "mail.application_link"(payload, ctx) {
+    await sendApplicationLinks(ctx.organization_id, String(payload.email));
   },
 
   async "mail.volunteer_notify"(payload) {
@@ -214,7 +227,7 @@ const handlers: Record<string, HandlerFn> = {
         body,
         ...(payload.message ? ["", String(payload.message)] : []),
         "",
-        "Open your application on the device you started it on:",
+        "Open your application here. On a new device, enter your email there to get a link:",
         `${env.PUBLIC_SITE_URL.replace(/\/$/, "")}/apply`,
         "",
         "Sarah's Foundation",
@@ -256,7 +269,7 @@ const handlers: Record<string, HandlerFn> = {
         body,
         ...(message ? ["", "Message from our team:", String(message)] : []),
         "",
-        "Open your application on the device you started it on:",
+        "Open your application here. On a new device, enter your email there to get a link:",
         `${site}/apply`,
         "",
         "Sarah's Foundation",

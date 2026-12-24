@@ -58,6 +58,11 @@ export type OrphanageApplicationDoc = {
 
   /** Hash of the applicant's access token. The token itself is never stored. */
   access_token_hash: string;
+  /** Other devices the applicant opened it on through an emailed link. */
+  device_token_hashes: string[];
+  link_token_hash: string | null;
+  link_expires_at: Date | null;
+  link_sent_at: Date | null;
   contact_email: string;
 
   organisation: Record<string, unknown>;
@@ -126,6 +131,10 @@ const OrphanageApplicationSchema = new Schema<OrphanageApplicationDoc>(
     version: { type: Number, required: true, default: 0 },
 
     access_token_hash: { type: String, required: true, maxlength: 128 },
+    device_token_hashes: { type: [String], default: [] },
+    link_token_hash: { type: String, default: null },
+    link_expires_at: { type: Date, default: null },
+    link_sent_at: { type: Date, default: null },
     contact_email: { type: String, required: true, lowercase: true, trim: true, maxlength: 254 },
 
     organisation: { type: Schema.Types.Mixed, required: true, default: {} },
@@ -162,6 +171,8 @@ const OrphanageApplicationSchema = new Schema<OrphanageApplicationDoc>(
 
 OrphanageApplicationSchema.index({ organization_id: 1, reference: 1 }, { unique: true });
 OrphanageApplicationSchema.index({ access_token_hash: 1 }, { unique: true });
+OrphanageApplicationSchema.index({ device_token_hashes: 1 });
+OrphanageApplicationSchema.index({ link_token_hash: 1 }, { sparse: true });
 OrphanageApplicationSchema.index({ organization_id: 1, status: 1, submitted_at: -1 });
 OrphanageApplicationSchema.index({ organization_id: 1, contact_email: 1 });
 // Partial index: only published applicants carry a slug, and it must be unique.

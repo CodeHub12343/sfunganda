@@ -131,7 +131,8 @@ export async function startApplication(input: {
   });
 
   // The token is returned exactly once. Only its hash is stored, so a lost
-  // token cannot be recovered — it has to be reissued to the contact email.
+  // token cannot be recovered. The contact email can ask for a link instead
+  // (see accessLinks.ts).
   return {
     reference: doc.reference,
     access_token,
@@ -143,9 +144,10 @@ export async function findByAccessToken(
   organization_id: mongoose.Types.ObjectId,
   token: string
 ): Promise<OrphanageApplicationDoc> {
+  const hash = hashAccessToken(token);
   const doc = await OrphanageApplication.findOne({
     organization_id,
-    access_token_hash: hashAccessToken(token),
+    $or: [{ access_token_hash: hash }, { device_token_hashes: hash }],
   }).lean();
   if (!doc) throw new AppError("not_found", "application not found");
   return doc as OrphanageApplicationDoc;
@@ -200,6 +202,14 @@ export async function saveDraft(
     }
   }
   if (Object.keys($set).length === 0) return existing;
+
+  // A corrected address is where our emails and access links go from now on.
+  const email = body.representative?.email;
+  if (email && email !== existing.contact_email) {
+    $set.contact_email = email;
+    $set.link_token_hash = null;
+    $set.link_expires_at = null;
+  }
 
   const updated = await OrphanageApplication.findOneAndUpdate(
     { _id: existing._id, version: existing.version },

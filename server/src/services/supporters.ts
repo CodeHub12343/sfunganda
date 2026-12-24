@@ -397,7 +397,7 @@ export async function exportSelf(user_id: string): Promise<Record<string, unknow
   const uid = new mongoose.Types.ObjectId(user_id);
   const [user, profile, follows, donations, notifications] = await Promise.all([
     User.findOne({ _id: uid, organization_id: orgId })
-      .select({ password_hash: 0, mfa_secret: 0, mfa_recovery_codes_hashed: 0 })
+      .select({ password_hash: 0, mfa_secret: 0, mfa_recovery_codes_hashed: 0, reset_token_hash: 0 })
       .lean(),
     SupporterProfile.findOne({ organization_id: orgId, user_id: uid }).lean(),
     (await import("@/models/index.js")).ProjectFollow.find({

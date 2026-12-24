@@ -2,6 +2,7 @@ import { env } from "@/config/env.js";
 import { connectDB, disconnectDB } from "@/config/db.js";
 import { log } from "@/util/log.js";
 import { buildApp } from "./app.js";
+import { deliverAccessMail } from "./services/accessMail.js";
 import { purgeVerifications } from "./services/verifications.js";
 
 async function main(): Promise<void> {
@@ -19,6 +20,9 @@ async function main(): Promise<void> {
       .catch((err: Error) => log.error({ err: err.message }, "verification.purge_failed"));
   void purge();
   setInterval(purge, 60 * 60 * 1000).unref();
+
+  // Retries password and application links that could not be sent at once.
+  setInterval(() => void deliverAccessMail(), 30 * 1000).unref();
 
   const stop = async (signal: string) => {
     log.info({ signal }, "api.shutting_down");

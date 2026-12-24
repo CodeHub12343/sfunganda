@@ -1,6 +1,6 @@
 import express, { Router, type Request } from "express";
 import rateLimit from "express-rate-limit";
-import { asyncHandler, parseBody, tenantOrgId } from "./_shared.js";
+import { asyncHandler, parseBody, requestCtx, tenantOrgId } from "./_shared.js";
 import {
   MAX_DOCUMENT_BYTES,
   applicationDraftBody,
@@ -32,6 +32,9 @@ import {
   startVerification,
   submitVerification,
 } from "@/services/verifications.js";
+import { openApplicationLink, requestApplicationLink } from "@/services/accessLinks.js";
+import { deliverAccessMail } from "@/services/accessMail.js";
+import { emailLinkBody, openApplicationBody } from "@shared/schemas/common.js";
 import { programmeImpact } from "@/services/programmeImpact.js";
 import { addDocument, removeDocument } from "@/services/applicationDocuments.js";
 import { AppError } from "@/util/errors.js";
@@ -201,6 +204,31 @@ router.post(
       representative_name: body.representative_name,
     });
     res.status(201).json({ data: result });
+  })
+);
+
+const linkLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
+const openLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
+
+// Emails a link to open the application on another device. The answer is the
+// same whether or not the address has an application.
+router.post(
+  "/link",
+  linkLimiter,
+  asyncHandler(async (req, res) => {
+    const body = parseBody(emailLinkBody, req.body);
+    await requestApplicationLink(tenantOrgId(req), body.email);
+    res.status(202).json({ data: { ok: true } });
+    void deliverAccessMail();
+  })
+);
+
+router.post(
+  "/link/open",
+  openLimiter,
+  asyncHandler(async (req, res) => {
+    const body = parseBody(openApplicationBody, req.body);
+    res.json({ data: await openApplicationLink(tenantOrgId(req), body.token, body.sign_out_others, requestCtx(req)) });
   })
 );
 

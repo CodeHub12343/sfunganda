@@ -163,6 +163,10 @@ export function SignInForm() {
         )}
       </Field>
 
+      <Hint>
+        <NextLink href="/forgot-password">Forgot your password?</NextLink>
+      </Hint>
+
       <Button type="submit" variant="primary" loading={loading} full>
         {loading ? "Signing in…" : "Sign in →"}
       </Button>

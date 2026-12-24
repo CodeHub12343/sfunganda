@@ -84,6 +84,18 @@ export const acceptInviteBody = z.object({
   display_name: nonEmpty(120).optional(),
 });
 
+export const emailLinkBody = z.object({ email });
+
+export const resetPasswordBody = z.object({
+  token: z.string().min(10).max(100),
+  password: z.string().min(12).max(1024),
+});
+
+export const openApplicationBody = z.object({
+  token: z.string().min(10).max(100),
+  sign_out_others: z.boolean().optional().default(false),
+});
+
 export const mfaBody = z.object({
   token: z.string().min(6).max(32),
 });

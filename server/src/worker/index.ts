@@ -23,11 +23,13 @@ function backoff(attempts: number): Date {
   return new Date(Date.now() + base + jitter);
 }
 
-async function tick(): Promise<boolean> {
+/** Handles one waiting event, or one of `topics`. False when there is none. */
+async function tick(topics?: string[]): Promise<boolean> {
   const now = new Date();
   const claimed = await OutboxEvent.findOneAndUpdate(
     {
       status: "pending",
+      ...(topics ? { topic: { $in: topics } } : {}),
       available_at: { $lte: now },
       $or: [{ locked_until: null }, { locked_until: { $lte: now } }],
     },

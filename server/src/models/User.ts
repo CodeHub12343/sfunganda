@@ -21,6 +21,9 @@ export type UserDoc = {
   email_verified_at: Date | null;
   verification_token_hash: string | null;
   verification_expires_at: Date | null;
+  reset_token_hash: string | null;
+  reset_expires_at: Date | null;
+  reset_sent_at: Date | null;
   last_login_at: Date | null;
   created_at: Date;
   updated_at: Date;
@@ -44,6 +47,9 @@ const UserSchema = new Schema<UserDoc>(
     email_verified_at: { type: Date, default: null },
     verification_token_hash: { type: String, default: null },
     verification_expires_at: { type: Date, default: null },
+    reset_token_hash: { type: String, default: null },
+    reset_expires_at: { type: Date, default: null },
+    reset_sent_at: { type: Date, default: null },
     last_login_at: { type: Date, default: null },
     version: { type: Number, default: 0 },
   },
@@ -52,5 +58,6 @@ const UserSchema = new Schema<UserDoc>(
 
 UserSchema.index({ organization_id: 1, email: 1 }, { unique: true });
 UserSchema.index({ invite_token_hash: 1 }, { sparse: true });
+UserSchema.index({ reset_token_hash: 1 }, { sparse: true });
 
 export const User = (mongoose.models.User as mongoose.Model<UserDoc> | undefined) ?? mongoose.model<UserDoc>("User", UserSchema);

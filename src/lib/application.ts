@@ -7,8 +7,8 @@ import { api } from "./api";
 //
 // An applicant is not a platform user, so they hold a bearer token instead of
 // a session. It is issued once when the application is started and kept in
-// localStorage — losing it means the application has to be recovered through
-// the contact email, which is why the portal shows the reference prominently.
+// localStorage. On another device, or when it is lost, the contact email can get
+// a one-time link that gives that device a token of its own.
 // =============================================================================
 
 const TOKEN_KEY = "sfu_application_token";
@@ -104,6 +104,13 @@ export async function startApplication(input: {
   });
   storeCredentials(result.access_token, result.reference);
   return result;
+}
+
+export async function openApplicationLink(token: string, sign_out_others: boolean): Promise<void> {
+  const r = await api<{ reference: string; access_token: string }>("/applications/link/open", {
+    json: { token, sign_out_others },
+  });
+  storeCredentials(r.access_token, r.reference);
 }
 
 export async function loadApplication(): Promise<ApplicationView> {

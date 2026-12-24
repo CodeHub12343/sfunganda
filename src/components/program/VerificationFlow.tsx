@@ -827,7 +827,7 @@ export function VerificationFlow({
                 <Heading tabIndex={-1}>Your photos were sent</Heading>
                 <Text>
                   Our team will review them. The result will appear in your application, so check
-                  back on this device. You can carry on with the other sections now.
+                  back there. You can carry on with the other sections now.
                 </Text>
                 <Text>Your reference is <code>{view.inquiry_id}</code></Text>
               </Done>

@@ -169,7 +169,7 @@ const COPY: Record<VerificationState, { title: string; body: string }> = {
   },
   processing: {
     title: "Your identity check is being reviewed",
-    body: "Your photos were sent. A member of our team will review them. The result will appear here, so please check back on this device. You can keep filling in your application.",
+    body: "Your photos were sent. A member of our team will review them. The result will appear here, so please check back here. You can keep filling in your application.",
   },
   retake: {
     title: "We need new photos",

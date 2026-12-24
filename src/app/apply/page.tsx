@@ -10,6 +10,8 @@ import { SectionLabel } from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Textarea, Select, Checkbox } from "@/components/ui/Field";
 import { IdentityVerification } from "@/components/program/IdentityVerification";
+import { EmailLinkForm } from "@/components/auth/AccessCard";
+import { ApiClientError } from "@/lib/api";
 import { VerificationFlow } from "@/components/program/VerificationFlow";
 import { ApplicationDocuments } from "@/components/program/ApplicationDocuments";
 import { ApplicationStatus } from "@/components/program/ApplicationStatus";
@@ -435,6 +437,7 @@ export default function ApplyPage() {
   const [reply, setReply] = useState("");
 
   // Start-gate fields.
+  const [offline, setOffline] = useState(false);
   const [startForm, setStartForm] = useState({
     organisation_name: "",
     country: "",
@@ -481,10 +484,12 @@ export default function ApplyPage() {
         applyView(view);
         setVerification(verif);
         setStarted(true);
-      } catch {
-        // A token that no longer resolves (reset environment, revoked record)
-        // should not trap the applicant on a broken screen.
-        clearCredentials();
+      } catch (e) {
+        if (cancelled) return;
+        // Only forget the application when the server says this key is no
+        // longer valid. A lost connection must never lock the applicant out.
+        if (e instanceof ApiClientError && (e.code === "not_found" || e.code === "unauthorized")) clearCredentials();
+        else setOffline(true);
       } finally {
         if (!cancelled) setReady(true);
       }
@@ -652,7 +657,7 @@ export default function ApplyPage() {
 
   /* ── render ── */
 
-  if (!ready) {
+  if (!ready || offline) {
     return (
       <>
         <Navbar />
@@ -666,7 +671,19 @@ export default function ApplyPage() {
           <Container>
             <Centered>
               <Card>
-                <StepIntro>Loading your application…</StepIntro>
+                {offline ? (
+                  <>
+                    <StepIntro role="alert">
+                      We could not load your application. It is safe, and this device still has access to it. Check your
+                      connection and try again.
+                    </StepIntro>
+                    <Button type="button" onClick={() => window.location.reload()}>
+                      Try again
+                    </Button>
+                  </>
+                ) : (
+                  <StepIntro>Loading your application…</StepIntro>
+                )}
               </Card>
             </Centered>
           </Container>
@@ -778,6 +795,13 @@ export default function ApplyPage() {
                       </Button>
                     </NavRight>
                   </Nav>
+                </Card>
+                <Card style={{ marginTop: "1.25rem" }}>
+                  <StepTitle>Already started?</StepTitle>
+                  <StepIntro>
+                    Continue on this device. Enter the email address you applied with and we will send you a link.
+                  </StepIntro>
+                  <EmailLinkForm path="/applications/link" what="Send me a link" sentFor="has an application" />
                 </Card>
               </Centered>
             </Container>

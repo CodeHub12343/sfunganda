@@ -49,7 +49,8 @@ Phase 2 can run at the same time as Phase 1. Phase 6 can start with non-money fi
 
 - Commit and push the programme pages, application portal and identity check.
 - Set `IDENTITY_ENCRYPTION_KEY` and file storage on the server. Keep a backup of the key.
-- Run the background worker. Without it no email is ever sent. It is currently switched off because of hosting cost.
+- Connect a real mail account (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`). Without it no email is ever sent.
+- Run the background worker. It is switched off because of hosting cost. Without it only two kinds of email go out, sent by the API itself: password links and links to open an application on another device.
 - Create a separate test database. The local server file points at the live one.
 - Try the identity check on a real Android phone and a real iPhone.
 
@@ -108,7 +109,9 @@ Phase 2 can run at the same time as Phase 1. Phase 6 can start with non-money fi
 - Each home reports in its own currency. Amounts are never converted.
 - Reports are due on the 10th of the next month (`REPORT_DUE_DAY` in `shared/schemas/partners.ts`).
 - Nothing about funding or repayments is shown. That is Phase 4.
-- Still open: password reset for homes, and reminder emails for late reports.
+- Password reset built 24 December 2026 (`/forgot-password`). Links are emailed, work once and last one hour. A reset signs every device out and does not skip two-step sign-in.
+- Applicants can open their application on another device through an emailed link (`/apply`, "Already started?"), and can close it on a lost one.
+- Still open: reminder emails for late reports.
 
 **Done when:** automated tests prove partner A cannot read or change anything belonging to partner B. A monthly report can be submitted from a phone on a slow connection.
 
